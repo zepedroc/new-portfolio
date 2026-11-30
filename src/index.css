@@ -598,6 +598,264 @@ Pure black and white aesthetic with sophisticated typography and spacing.
   }
 }
 
+/* Experience: the missions on a line of time, then one by one along a flight path. */
+@layer components {
+  :root {
+    /* How far the missions stand in from the left, and where in that margin the path runs. */
+    --flight-gutter: 2rem;
+    --flight-rail: 0.375rem;
+  }
+
+  @media (width >= 64rem) {
+    :root {
+      --flight-gutter: 4.5rem;
+      --flight-rail: 1.25rem;
+    }
+  }
+
+  /* The line of time: years along the bottom, a bar for each mission above them. */
+  .trajectory {
+    position: relative;
+    height: 5.25rem;
+    margin-top: 3.5rem;
+  }
+
+  .trajectory-track {
+    position: absolute;
+    inset: auto 0 1.5rem 0;
+    height: 1px;
+    background: hsl(0 0% 100% / 0.16);
+  }
+
+  .trajectory-year {
+    position: absolute;
+    bottom: 0;
+    padding-left: 0.3rem;
+    font-family: var(--font-mono);
+    font-size: 0.625rem;
+    line-height: 1;
+    color: hsl(var(--muted-foreground));
+  }
+
+  /* A tick on the track where the year begins. */
+  .trajectory-year::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    bottom: 1.25rem;
+    width: 1px;
+    height: 0.5rem;
+    background: hsl(0 0% 100% / 0.3);
+  }
+
+  .trajectory-leg {
+    position: absolute;
+    bottom: calc(1.5rem + 0.5rem);
+    min-width: 6px;
+    height: 1.25rem;
+    color: hsl(0 0% 100% / 0.5);
+    cursor: pointer;
+    transition: color 200ms ease;
+  }
+
+  .trajectory-leg[data-lane='1'] {
+    bottom: calc(1.5rem + 0.5rem + 1.4rem);
+  }
+
+  /* The bar itself. */
+  .trajectory-leg::after {
+    content: '';
+    position: absolute;
+    inset: auto 2px 0 0;
+    height: 3px;
+    border-radius: 1.5px;
+    background: currentColor;
+  }
+
+  .trajectory-leg:hover,
+  .trajectory-leg[data-current='true'] {
+    color: hsl(var(--turn-accent));
+  }
+
+  .trajectory-leg[data-current='true']::after {
+    box-shadow: 0 0 10px hsl(var(--turn-accent) / 0.7);
+  }
+
+  .trajectory-number {
+    position: absolute;
+    left: 0;
+    bottom: 0.5rem;
+    font-family: var(--font-mono);
+    font-size: 0.625rem;
+    line-height: 1;
+    letter-spacing: 0.08em;
+  }
+
+  /* A short leg has no room over it: its number goes to its left. */
+  .trajectory-leg[data-narrow='true'] .trajectory-number {
+    left: auto;
+    right: calc(100% + 0.3rem);
+    bottom: -0.2rem;
+  }
+
+  /* The flight path: a rail down the margin, and what has been flown of it. */
+  .flight {
+    position: relative;
+    margin-top: 4rem;
+    padding-left: var(--flight-gutter);
+  }
+
+  .flight-rail {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: var(--flight-rail);
+    width: 1px;
+    background: hsl(0 0% 100% / 0.14);
+  }
+
+  .flight-rail::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 1px;
+    height: var(--flown, 0px);
+    background: linear-gradient(to bottom, hsl(var(--turn-accent) / 0.15), hsl(var(--turn-accent)));
+  }
+
+  /* The head of the path. */
+  .flight-rail::after {
+    content: '';
+    position: absolute;
+    top: calc(var(--flown, 0px) - 3px);
+    left: -3px;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: hsl(var(--turn-accent));
+    box-shadow: 0 0 14px 2px hsl(var(--turn-accent) / 0.7);
+  }
+
+  .mission {
+    position: relative;
+    padding-bottom: 5rem;
+    /* Clear of the navigation when a leg of the trajectory brings the reader here. */
+    scroll-margin-top: 6.5rem;
+  }
+
+  .mission-origin {
+    padding-bottom: 3rem;
+  }
+
+  /* A mission's place on the path: 10px down, as NODE_DROP in MissionLog.tsx has it. */
+  .mission-node {
+    position: absolute;
+    top: 6px;
+    left: calc(var(--flight-rail) - var(--flight-gutter) - 4px);
+    width: 9px;
+    height: 9px;
+    border: 1px solid hsl(0 0% 100% / 0.45);
+    border-radius: 50%;
+    background: hsl(var(--background));
+    transition:
+      background 300ms ease,
+      border-color 300ms ease,
+      box-shadow 300ms ease;
+  }
+
+  .mission[data-passed='true'] .mission-node {
+    border-color: hsl(var(--turn-accent));
+    background: hsl(var(--turn-accent));
+    box-shadow: 0 0 10px hsl(var(--turn-accent) / 0.7);
+  }
+
+  /* Once the path is being followed, a mission waits out of sight until it is first scrolled to. */
+  .mission-body {
+    transition:
+      opacity 700ms ease,
+      transform 700ms ease;
+  }
+
+  .flight[data-live='true'] .mission:not([data-seen='true']) .mission-body {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+
+  .mission-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.4rem 2rem;
+  }
+
+  .mission-period {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    letter-spacing: 0.06em;
+    color: hsl(var(--muted-foreground));
+  }
+
+  .mission-via {
+    font-size: 1.125rem;
+    letter-spacing: 0;
+    color: hsl(var(--muted-foreground));
+  }
+
+  .mission-highlights {
+    display: grid;
+    gap: 0.75rem;
+    max-width: 48rem;
+    margin-top: 1.75rem;
+    padding-left: 1.25rem;
+    border-left: 1px solid hsl(0 0% 100% / 0.14);
+    font-weight: 300;
+    color: hsl(var(--foreground) / 0.85);
+  }
+
+  .mission-highlights li {
+    display: grid;
+    gap: 0.15rem;
+  }
+
+  .mission-when {
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    letter-spacing: 0.06em;
+    color: hsl(var(--muted-foreground));
+  }
+
+  .mission-stack {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin-top: 1.75rem;
+  }
+
+  .mission-stack li {
+    padding: 0.2rem 0.55rem;
+    border: 1px solid hsl(0 0% 100% / 0.16);
+    border-radius: 2px;
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    letter-spacing: 0.04em;
+    color: hsl(var(--foreground) / 0.75);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .mission-body,
+    .mission-node {
+      transition: none;
+    }
+
+    .flight[data-live='true'] .mission:not([data-seen='true']) .mission-body {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}
+
 @layer components {
 
   @keyframes scan {

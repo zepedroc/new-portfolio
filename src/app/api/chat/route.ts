@@ -26,7 +26,8 @@ Work Experience:
   - SAP Fiori Elements: Developed and enhanced frontend components with JavaScript, TypeScript, XML, SAPUI5, Git, Jest.
   - Emergn Learning Platform: Built analytics dashboard, chatbot, and integration tests, using NextJs, NestJS, Cypress, Git, DatoCMS, TypeScript, SASS, MongoDB, LlamaIndex, Figma.
   - Praxis by Emergn (Jan 2024–Jul 2025): Led engineering team to launch a scalable learning platform for product managers. Used Next.js, NestJS, MongoDB, Playwright, Cursor, Figma, GraphQL, DatoCMS, React.js.
-  - Pulse (Jul 2025–Present): Working on streamlining employee management through an internal web platform; involved in Next.js, NestJS, SQL, Cursor, SQL Server Management Studio.
+  - Pulse (Jul 2025–Apr 2026): Worked on streamlining employee management through an internal web platform; involved in Next.js, NestJS, SQL, Cursor, SQL Server Management Studio.
+  - GIS 2.0 for the client Saúde+ (Apr 2026–Present): Fullstack development of a health insurance management platform. Uses Laravel, PHP, React.js, TypeScript, Vite, TanStack Query, Tailwind, Vitest, Pest, AWS.
 
 Interests:
 - Artificial Intelligence, Productivity
