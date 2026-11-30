@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { MISSIONS, type Mission, durationLabel, monthLabel, monthNumber } from '@/data/missions';
+import { afterTheTurn, takeArrival } from '@/lib/mission-control';
 
 const idOf = (mission: Mission) => `mission-${String(mission.number).padStart(2, '0')}`;
 const numberOf = (mission: Mission) => String(mission.number).padStart(2, '0');
@@ -11,6 +12,8 @@ const numberOf = (mission: Mission) => String(mission.number).padStart(2, '0');
 const NARROW_LEG = 4;
 /** How far below the top of a mission its node sits on the path, in pixels. Keep in step with index.css. */
 const NODE_DROP = 10;
+/** How long a mission the visitor was sent to see stays lit. */
+const SPOTLIGHT_MS = 2600;
 
 /**
  * The missions on one line of time, from the first year to this month: how long each lasted,
@@ -84,6 +87,20 @@ export function MissionLog({ today }: { today: string }) {
 
   useEffect(() => {
     setNow(new Date().toISOString().slice(0, 7));
+  }, []);
+
+  // Sent here by the chat to see one mission: once the page has turned, bring it into view.
+  useEffect(() => {
+    const wanted = takeArrival()?.mission;
+    const mission = MISSIONS.find((entry) => entry.number === wanted);
+    if (!mission) return;
+    afterTheTurn(() => {
+      const target = document.getElementById(idOf(mission));
+      if (!target) return;
+      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      target.dataset.spotlight = 'true';
+      window.setTimeout(() => delete target.dataset.spotlight, SPOTLIGHT_MS);
+    });
   }, []);
 
   useEffect(() => {
@@ -163,7 +180,7 @@ export function MissionLog({ today }: { today: string }) {
                 </p>
               </header>
 
-              <h2 className="text-4xl sm:text-5xl font-thin tracking-tight text-foreground mt-3">
+              <h2 className="mission-title text-4xl sm:text-5xl font-thin tracking-tight mt-3">
                 {mission.company}
                 {mission.via && <span className="mission-via"> via {mission.via}</span>}
               </h2>

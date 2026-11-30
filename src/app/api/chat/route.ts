@@ -1,6 +1,66 @@
-import { convertToModelMessages, streamText } from 'ai';
+import { convertToModelMessages, jsonSchema, streamText, tool } from 'ai';
 
 import { groq } from '@ai-sdk/groq';
+
+import { MISSIONS } from '@/data/missions';
+import {
+  CONTROL_PAGES,
+  DRAFT_MESSAGE,
+  type DraftMessageInput,
+  OPEN_PAGE,
+  type OpenPageInput,
+} from '@/lib/mission-control';
+
+/**
+ * What the assistant can do to the site. Neither tool runs here: the call goes to the visitor's
+ * browser, which turns the page.
+ */
+const tools = {
+  [OPEN_PAGE]: tool({
+    description:
+      'Open a page of this portfolio in front of the visitor. Use it when they ask to see, show, open or go to something that is on a page.',
+    inputSchema: jsonSchema<OpenPageInput>({
+      type: 'object',
+      properties: {
+        page: { type: 'string', enum: Object.keys(CONTROL_PAGES) },
+        mission: {
+          type: 'integer',
+          minimum: 1,
+          maximum: MISSIONS.length,
+          description: 'Only with the experience page: the number of the job to bring into view.',
+        },
+      },
+      required: ['page'],
+      additionalProperties: false,
+    }),
+  }),
+  [DRAFT_MESSAGE]: tool({
+    description:
+      'Open the contact page with a message to José already written in the form, for the visitor to review, complete and send. Use it when they ask you to contact José, or to write or send him a message.',
+    inputSchema: jsonSchema<DraftMessageInput>({
+      type: 'object',
+      properties: {
+        subject: { type: 'string', description: 'A short subject line.' },
+        message: { type: 'string', description: 'The message, written in the first person as the visitor.' },
+      },
+      required: ['subject', 'message'],
+      additionalProperties: false,
+    }),
+  }),
+};
+
+const SITE_GUIDE = `
+This site, and what you can do on it:
+- You are the "mission control" of José's portfolio, which is presented as a mission log. Keep the plain, friendly voice above; do not play a character.
+- Pages: home, experience (his jobs, each numbered as a mission), chat (this page) and contact (a form that reaches José).
+- Missions on the experience page: ${[...MISSIONS]
+  .sort((a, b) => a.number - b.number)
+  .map((mission) => `${mission.number} = ${mission.company}`)
+  .join(', ')}.
+- When the visitor asks to see something, call ${OPEN_PAGE} (with the mission number when they name a company or project). First say in one short sentence where you are taking them.
+- When the visitor wants to reach José, call ${DRAFT_MESSAGE} with a subject and a message written for them. Tell them they still have to add their name and email and press send: you cannot send it yourself.
+- Only call a tool when the visitor asks for it. A question is answered here, in the chat.
+`;
 
 export async function POST(req: Request): Promise<Response> {
   const { messages } = await req.json();
@@ -46,8 +106,9 @@ Personality:
 
   const result = streamText({
     model: groq('openai/gpt-oss-120b'),
-    system: SYSTEM_PROMPT,
+    system: SYSTEM_PROMPT + SITE_GUIDE,
     messages: modelMessages,
+    tools,
   });
 
   return result.toUIMessageStreamResponse();
