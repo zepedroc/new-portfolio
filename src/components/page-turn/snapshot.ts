@@ -9,10 +9,18 @@ const isStyled = (node: Node): node is HTMLElement | SVGElement => node.nodeType
 const isField = (node: Node): node is Field => node.nodeName === 'INPUT' || node.nodeName === 'TEXTAREA';
 
 /**
- * Paint an element, as it looks right now, into a canvas of the same size.
- * This is what becomes the texture of the sheet that turns.
+ * Paint an element, as it looks right now, into a canvas of `pixelWidth` by `pixelHeight`: the
+ * element's size in the pixels of the screen. This is what becomes the texture of the sheet
+ * that turns.
+ *
+ * @param pixelRatio How many of those pixels one CSS pixel takes.
  */
-export async function snapshotElement(element: HTMLElement, pixelRatio: number): Promise<HTMLCanvasElement> {
+export async function snapshotElement(
+  element: HTMLElement,
+  pixelWidth: number,
+  pixelHeight: number,
+  pixelRatio: number,
+): Promise<HTMLCanvasElement> {
   const { width, height } = element.getBoundingClientRect();
 
   // The copy is walked in document order too, so the nth field copied is the nth field here.
@@ -22,9 +30,16 @@ export async function snapshotElement(element: HTMLElement, pixelRatio: number):
   const placeholderRules: string[] = [];
 
   return domToCanvas(element, {
-    width,
-    height,
-    scale: pixelRatio,
+    // The copy is painted one to one, and is itself zoomed to the screen's pixels. Painting it
+    // small and enlarging the picture would not do: on a screen scaled to 125% or 150% the
+    // browser sets every line of text on a whole screen pixel, and a picture laid out in CSS
+    // pixels and then enlarged has its lines a pixel away from where the page has them.
+    // (To check this, scale the whole browser: --force-device-scale-factor. A pixel ratio that
+    // Chrome only emulates, as its device mode does, lays the page out in CSS pixels instead.)
+    width: pixelWidth,
+    height: pixelHeight,
+    scale: 1,
+    style: { zoom: String(pixelRatio), width: `${width}px`, height: `${height}px` },
     backgroundColor: getComputedStyle(element).backgroundColor,
     // Photograph scrolled content where it is scrolled to, not from its top.
     features: { restoreScrollPosition: true, copyScrollbar: false },

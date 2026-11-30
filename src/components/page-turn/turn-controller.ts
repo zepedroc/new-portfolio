@@ -233,11 +233,16 @@ export class TurnController {
 
     const { width, height } = sheet.getBoundingClientRect();
     const pixelRatio = Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO);
+    // The sheet in the screen's own pixels. Its size in CSS pixels is seldom whole on a screen
+    // scaled to 125% or 150%, and a photograph or a canvas a pixel short of the page is stretched
+    // over it: the page is seen to move as the sheet is laid down.
+    const pixelWidth = Math.round(width * pixelRatio);
+    const pixelHeight = Math.round(height * pixelRatio);
 
     let snapshot: HTMLCanvasElement;
     try {
       const startedAt = performance.now();
-      snapshot = await this.snapshot(sheet, pixelRatio);
+      snapshot = await this.snapshot(sheet, pixelWidth, pixelHeight, pixelRatio);
       this.lastSnapshotMs = performance.now() - startedAt;
     } catch (error) {
       console.warn('Page turn: could not photograph the page.', error);
@@ -250,7 +255,7 @@ export class TurnController {
     this.pointer = cornerOf(side, width, height);
     this.baseRadius = autoRadius(0.5, width);
 
-    renderer.resize(width, height, pixelRatio);
+    renderer.resize(width, height, pixelWidth, pixelHeight);
     renderer.setSnapshot(snapshot);
     this.draw();
     canvas.dataset.active = 'true';

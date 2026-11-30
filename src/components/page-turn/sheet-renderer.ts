@@ -224,10 +224,13 @@ export class SheetRenderer {
     this.scene.add(under, sheet);
   }
 
-  /** Match the canvas and the camera to the sheet's size in CSS pixels. */
-  resize(width: number, height: number, pixelRatio: number): void {
-    this.renderer.setPixelRatio(pixelRatio);
-    this.renderer.setSize(width, height, false);
+  /**
+   * Match the camera to the sheet's size in CSS pixels, and the canvas to its size in the
+   * screen's pixels, so that one pixel of the photograph lands on one pixel of the screen.
+   */
+  resize(width: number, height: number, pixelWidth: number, pixelHeight: number): void {
+    this.renderer.setPixelRatio(1);
+    this.renderer.setSize(pixelWidth, pixelHeight, false);
     this.uniforms.uSize.value.set(width, height);
 
     // Place the camera so that the plane z = 0 fills the viewport exactly.
