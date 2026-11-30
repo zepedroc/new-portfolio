@@ -1,6 +1,6 @@
 import type { Route } from 'next';
-import Link from 'next/link';
 
+import { TurnLink } from '@/components/page-turn/TurnLink';
 import { Button } from '@/components/ui/button';
 
 export default function HomePage() {
@@ -26,14 +26,14 @@ export default function HomePage() {
               </div>
 
               <div className="flex gap-6 lg:justify-start justify-center isolate">
-                <Link href={'/experience' as Route}>
+                <TurnLink href={'/experience' as Route}>
                   <Button
                     className="bg-primary text-primary-foreground hover:bg-primary/90 font-light px-4 py-3 group"
                     style={{ borderRadius: '2px' }}
                   >
                     View Work
                   </Button>
-                </Link>
+                </TurnLink>
               </div>
             </div>
 

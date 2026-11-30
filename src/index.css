@@ -263,6 +263,9 @@ Pure black and white aesthetic with sophisticated typography and spacing.
 
     --radius: 0.25rem;
 
+    /* The one accent colour: the glow of a turning page. Keep in step with sheet-renderer.ts. */
+    --turn-accent: 18 100% 58%;
+
     /* Minimalist effects */
     --glass-bg: hsl(0 0% 0% / 0.8);
     --glass-border: hsl(0 0% 100% / 0.1);
@@ -326,6 +329,113 @@ Pure black and white aesthetic with sophisticated typography and spacing.
   ::-webkit-scrollbar-thumb {
     background: hsl(0 0% 100% / 0.3);
     border-radius: 0;
+  }
+}
+
+/* Page turn: the route lives on a sheet, and a canvas over it draws the sheet as it turns. */
+@layer components {
+  .page-sheet {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    background: hsl(var(--background));
+  }
+
+  .page-sheet > * {
+    transition: opacity 180ms ease;
+  }
+
+  /* A dragged sheet shows nothing underneath until the next page is there. */
+  .page-sheet[data-arriving='true'] > * {
+    opacity: 0;
+    transition: none;
+  }
+
+  /* No scrollbar: it would make the page a pixel narrower than its photograph. */
+  .page-sheet-scroll {
+    height: 100%;
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
+
+  .page-sheet-scroll::-webkit-scrollbar {
+    display: none;
+  }
+
+  .page-turn-canvas {
+    position: fixed;
+    inset: 0;
+    z-index: 90;
+    width: 100%;
+    height: 100%;
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  .page-turn-canvas[data-active='true'] {
+    visibility: visible;
+    pointer-events: auto;
+  }
+
+  .page-corner {
+    position: fixed;
+    bottom: 0;
+    z-index: 95;
+    width: 96px;
+    height: 96px;
+    cursor: grab;
+    touch-action: none;
+  }
+
+  .page-corner[data-side='forward'] {
+    right: 0;
+  }
+
+  .page-corner[data-side='backward'] {
+    left: 0;
+  }
+
+  .page-corner::after {
+    content: '';
+    position: absolute;
+    bottom: 16px;
+    width: 16px;
+    height: 16px;
+    border-bottom: 1px solid hsl(0 0% 100% / 0.45);
+    transition:
+      width 200ms ease,
+      height 200ms ease,
+      border-color 200ms ease,
+      opacity 120ms ease;
+  }
+
+  .page-corner[data-side='forward']::after {
+    right: 16px;
+    border-right: 1px solid hsl(0 0% 100% / 0.45);
+  }
+
+  .page-corner[data-side='backward']::after {
+    left: 16px;
+    border-left: 1px solid hsl(0 0% 100% / 0.45);
+  }
+
+  .page-corner:hover::after {
+    width: 28px;
+    height: 28px;
+    border-color: hsl(var(--turn-accent));
+  }
+
+  /* No page on that side: nothing to grab. Left alone mid-turn, when it may hold the pointer. */
+  :root:not([data-turning='true']) .page-corner[data-disabled='true'] {
+    display: none;
+  }
+
+  [data-turning='true'] .page-corner {
+    cursor: grabbing;
+  }
+
+  [data-turning='true'] .page-corner::after {
+    opacity: 0;
   }
 }
 

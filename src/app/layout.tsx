@@ -1,6 +1,7 @@
 import { Analytics } from '@vercel/analytics/react';
 
 import Navigation from '@/components/Navigation';
+import { PageTurnProvider } from '@/components/page-turn/PageTurnProvider';
 import { Toaster as SonnerToaster } from '@/components/ui/sonner';
 import { Toaster as AppToaster } from '@/components/ui/toaster';
 
@@ -20,8 +21,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en">
       <body>
         <Analytics />
-        <Navigation />
-        {children}
+        <PageTurnProvider header={<Navigation />}>{children}</PageTurnProvider>
         <AppToaster />
         <SonnerToaster />
       </body>

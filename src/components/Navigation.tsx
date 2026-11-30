@@ -4,9 +4,9 @@ import { useState } from 'react';
 
 import { Home, Mail, Menu, MessageCircle, User, X } from 'lucide-react';
 import type { Route } from 'next';
-import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
+import { TurnLink } from '@/components/page-turn/TurnLink';
 import { Button } from '@/components/ui/button';
 
 const Navigation = () => {
@@ -31,7 +31,7 @@ const Navigation = () => {
           {/* Desktop Navigation */}
           <div className="hidden md:flex space-x-8">
             {navItems.map(({ path, label, icon: Icon }) => (
-              <Link
+              <TurnLink
                 key={path}
                 href={path}
                 className={`flex items-center space-x-2 px-3 py-2 text-sm font-light transition-all duration-300 ${
@@ -40,7 +40,7 @@ const Navigation = () => {
               >
                 <Icon className="w-4 h-4" />
                 <span>{label}</span>
-              </Link>
+              </TurnLink>
             ))}
           </div>
 
@@ -62,7 +62,7 @@ const Navigation = () => {
           <div className="md:hidden absolute top-16 left-0 right-0 bg-background border-t border-border">
             <div className="px-2 pt-2 pb-3 space-y-1">
               {navItems.map(({ path, label, icon: Icon }) => (
-                <Link
+                <TurnLink
                   key={path}
                   href={path}
                   onClick={() => setIsOpen(false)}
@@ -74,7 +74,7 @@ const Navigation = () => {
                 >
                   <Icon className="w-5 h-5" />
                   <span>{label}</span>
-                </Link>
+                </TurnLink>
               ))}
             </div>
           </div>
