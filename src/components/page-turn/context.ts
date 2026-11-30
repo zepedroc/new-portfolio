@@ -3,7 +3,12 @@
 import { createContext, useContext } from 'react';
 
 /** The pages of the book, in reading order. Turning forward goes down this list. */
-export const PAGE_ORDER = ['/', '/experience', '/chat', '/contact'] as const;
+export const PAGES: ReadonlyArray<{ href: string; name: string }> = [
+  { href: '/', name: 'Home' },
+  { href: '/experience', name: 'Experience' },
+  { href: '/chat', name: 'Chat' },
+  { href: '/contact', name: 'Contact' },
+];
 
 interface PageTurn {
   /** Go to `href` by turning the page. */

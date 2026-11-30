@@ -40,6 +40,14 @@ export default function ChatPage() {
   const messagesEndRef = React.useRef<HTMLDivElement>(null);
   const previousMessageCountRef = React.useRef<number>(0);
 
+  // Ready to type on arrival, but only with a keyboard at hand: on a touch screen, focusing the
+  // field would bring the on-screen keyboard up over the page before anything was asked.
+  React.useEffect(() => {
+    if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+      inputRef.current?.focus({ preventScroll: true });
+    }
+  }, []);
+
   const isLoading = status === 'submitted' || status === 'streaming';
   const visibleMessages = React.useMemo(() => messages.filter((m) => m.role !== 'system'), [messages]);
 
@@ -138,7 +146,6 @@ export default function ChatPage() {
                 onChange={(e) => setInput(e.target.value)}
                 placeholder="Type your message..."
                 className="flex-1 bg-background/50 border-border/50 focus:outline-hidden focus:ring-0 focus-visible:outline-hidden focus-visible:ring-0 focus-visible:ring-offset-0"
-                autoFocus
               />
               <Button
                 type="submit"

@@ -334,11 +334,13 @@ Pure black and white aesthetic with sophisticated typography and spacing.
 
 /* Page turn: the route lives on a sheet, and a canvas over it draws the sheet as it turns. */
 @layer components {
+  /* A finger scrolls the page up and down; sideways it is left to the page turn. */
   .page-sheet {
     position: fixed;
     inset: 0;
     overflow: hidden;
     background: hsl(var(--background));
+    touch-action: pan-y pinch-zoom;
   }
 
   .page-sheet > * {
@@ -356,6 +358,8 @@ Pure black and white aesthetic with sophisticated typography and spacing.
     height: 100%;
     overflow-y: auto;
     scrollbar-width: none;
+    touch-action: pan-y pinch-zoom;
+    overscroll-behavior-x: none;
   }
 
   .page-sheet-scroll::-webkit-scrollbar {
@@ -377,22 +381,53 @@ Pure black and white aesthetic with sophisticated typography and spacing.
     pointer-events: auto;
   }
 
+  /* A bottom corner of the page: a bracket to drag or press, and the name of the page it turns to. */
   .page-corner {
     position: fixed;
     bottom: 0;
     z-index: 95;
-    width: 96px;
-    height: 96px;
+    display: flex;
+    align-items: flex-end;
+    min-width: 96px;
+    height: 64px;
     cursor: grab;
     touch-action: none;
   }
 
   .page-corner[data-side='forward'] {
     right: 0;
+    justify-content: flex-end;
+    padding: 0 46px 16px 24px;
   }
 
   .page-corner[data-side='backward'] {
     left: 0;
+    padding: 0 24px 16px 46px;
+  }
+
+  .page-corner-label {
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    line-height: 1;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    color: hsl(0 0% 100% / 0.4);
+    transition:
+      color 200ms ease,
+      opacity 120ms ease;
+  }
+
+  .page-corner:hover .page-corner-label {
+    color: hsl(var(--turn-accent));
+  }
+
+  /* On a touch screen the corners are in the way of the page and of the system's own gestures:
+     the menu turns the pages there. */
+  @media (hover: none), (pointer: coarse) {
+    .page-corner {
+      display: none;
+    }
   }
 
   .page-corner::after {
@@ -434,7 +469,8 @@ Pure black and white aesthetic with sophisticated typography and spacing.
     cursor: grabbing;
   }
 
-  [data-turning='true'] .page-corner::after {
+  [data-turning='true'] .page-corner::after,
+  [data-turning='true'] .page-corner-label {
     opacity: 0;
   }
 }
