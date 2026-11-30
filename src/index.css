@@ -55,7 +55,7 @@
   --animate-scan: scan 3s linear infinite;
 
   --font-sans: Inter, system-ui, -apple-system, sans-serif;
-  --font-mono: JetBrains Mono, Fira Code, monospace;
+  --font-mono: JetBrains Mono, Fira Code, ui-monospace, SF Mono, Menlo, Consolas, monospace;
 
   --text-xs: 0.75rem;
   --text-xs--line-height: 1.5;
@@ -436,6 +436,129 @@ Pure black and white aesthetic with sophisticated typography and spacing.
 
   [data-turning='true'] .page-corner::after {
     opacity: 0;
+  }
+}
+
+/* The crew: a canvas wider than its box, so glyphs can be thrown out of it. */
+@layer components {
+  .crew-stage {
+    position: relative;
+  }
+
+  .crew-canvas {
+    position: absolute;
+    inset: calc(var(--crew-margin) * -1);
+    width: calc(100% + var(--crew-margin) * 2);
+    height: calc(100% + var(--crew-margin) * 2);
+    pointer-events: none;
+  }
+}
+
+/* The mission log: small print in the voice of an instrument panel. */
+@layer components {
+  .log-label {
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    line-height: 1.5;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: hsl(var(--muted-foreground));
+  }
+
+  .log-beacon {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: hsl(var(--turn-accent));
+    box-shadow: 0 0 10px hsl(var(--turn-accent) / 0.9);
+    animation: log-beacon 2.4s ease-in-out infinite;
+  }
+
+  .log-link {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    letter-spacing: 0.08em;
+    color: hsl(var(--muted-foreground));
+    border-bottom: 1px solid hsl(0 0% 100% / 0.2);
+    padding-bottom: 2px;
+    transition:
+      color 200ms ease,
+      border-color 200ms ease;
+  }
+
+  .log-link:hover {
+    color: hsl(var(--turn-accent));
+    border-color: hsl(var(--turn-accent));
+  }
+
+  /* On a narrow screen, one reading per line: its name on the left, its value on the right. */
+  .log-readout {
+    display: grid;
+    gap: 0.75rem 2.25rem;
+    padding-top: 1.25rem;
+    border-top: 1px solid hsl(0 0% 100% / 0.12);
+    font-family: var(--font-mono);
+    text-align: left;
+  }
+
+  .log-readout > div {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+
+  /* With room, the readings sit side by side, each value under its name. */
+  @media (width >= 40rem) {
+    .log-readout {
+      grid-template-columns: repeat(3, auto);
+      justify-content: center;
+    }
+
+    .log-readout > div {
+      display: block;
+    }
+  }
+
+  @media (width >= 64rem) {
+    .log-readout {
+      justify-content: start;
+    }
+  }
+
+  .log-readout dt {
+    font-size: 0.625rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: hsl(var(--muted-foreground));
+  }
+
+  .log-readout dd {
+    font-size: 0.8125rem;
+    color: hsl(var(--foreground));
+    white-space: nowrap;
+  }
+
+  @media (width >= 40rem) {
+    .log-readout dd {
+      margin-top: 0.25rem;
+    }
+  }
+
+  @keyframes log-beacon {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.25;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .log-beacon {
+      animation: none;
+    }
   }
 }
 
