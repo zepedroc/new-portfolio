@@ -4,6 +4,19 @@ type Field = HTMLInputElement | HTMLTextAreaElement;
 
 const PLACEHOLDER_ATTRIBUTE = 'data-snapshot-placeholder';
 
+const AUTO_MARGIN_ATTRIBUTE = 'data-snapshot-auto-margin';
+// A margin goes by two names, and the copy is given both: whichever comes later in its style wins.
+const MARGINS = [
+  'margin-top',
+  'margin-right',
+  'margin-bottom',
+  'margin-left',
+  'margin-block-start',
+  'margin-block-end',
+  'margin-inline-start',
+  'margin-inline-end',
+];
+
 const isStyled = (node: Node): node is HTMLElement | SVGElement => node.nodeType === Node.ELEMENT_NODE && 'style' in node;
 
 const isField = (node: Node): node is Field => node.nodeName === 'INPUT' || node.nodeName === 'TEXTAREA';
@@ -100,6 +113,33 @@ export function embeddedFonts(): Promise<string | null> {
 }
 
 /**
+ * Note, on every element inside `element` with a margin set to `auto`, which of its margins are,
+ * for the copy to be given `auto` on those the browser gets wrong.
+ *
+ * The copy takes each style from what the browser says it came to, in pixels. For an automatic
+ * margin Chrome sometimes says 0: once something inside a centred box has been laid out again
+ * (the page was scrolled, a canvas was sized), and for a second or so after. A page photographed
+ * then would have that box against the left edge.
+ *
+ * @returns What takes the notes off again.
+ */
+function noteAutoMargins(element: HTMLElement): () => void {
+  // Where the browser cannot tell `auto` from what it came to, the copy is left as it is.
+  if (typeof element.computedStyleMap !== 'function') return () => {};
+  const noted: Element[] = [];
+  for (const candidate of Array.from(element.querySelectorAll('*'))) {
+    const styles = candidate.computedStyleMap();
+    const automatic = MARGINS.filter((margin) => styles.get(margin)?.toString() === 'auto');
+    if (automatic.length === 0) continue;
+    candidate.setAttribute(AUTO_MARGIN_ATTRIBUTE, automatic.join(' '));
+    noted.push(candidate);
+  }
+  return () => {
+    for (const candidate of noted.splice(0)) candidate.removeAttribute(AUTO_MARGIN_ATTRIBUTE);
+  };
+}
+
+/**
  * Paint an element, as it looks right now, into a canvas of `pixelWidth` by `pixelHeight`: the
  * element's size in the pixels of the screen. This is what becomes the texture of the sheet
  * that turns.
@@ -123,6 +163,9 @@ export async function snapshotElement(
   // The copy must be set in the page's own fonts, or its lines fall elsewhere than the page's.
   const fonts = await embeddedFonts();
 
+  // The notes are on the page only while it is being copied.
+  const forgetAutoMargins = noteAutoMargins(element);
+
   return domToCanvas(element, {
     font: fonts === null ? undefined : fonts === '' ? false : { cssText: fonts },
     // The copy is painted one to one, and is itself zoomed to the screen's pixels. Painting it
@@ -145,6 +188,17 @@ export async function snapshotElement(
       cloned.style.animation = 'none';
       cloned.style.transition = 'none';
 
+      const automatic = cloned.getAttribute(AUTO_MARGIN_ATTRIBUTE);
+      if (automatic) {
+        // Only a margin that came out as 0 is handed back to the browser to work out. One that
+        // came out in pixels is right, and is kept: on a screen scaled to 150% a margin worked
+        // out again can fall a screen pixel away from where the page has it.
+        for (const margin of automatic.split(' ')) {
+          if (/^(0px)?$/.test(cloned.style.getPropertyValue(margin))) cloned.style.setProperty(margin, 'auto');
+        }
+        cloned.removeAttribute(AUTO_MARGIN_ATTRIBUTE);
+      }
+
       // The copy's content is already shifted to its scroll position; a scroll container
       // would only add scrollbars of its own, drawn in the browser's default style.
       const { overflow, overflowX, overflowY } = cloned.style;
@@ -165,10 +219,11 @@ export async function snapshotElement(
       }
     },
     onCloneNode: (cloned) => {
+      forgetAutoMargins();
       if (placeholderRules.length === 0) return;
       const style = document.createElement('style');
       style.textContent = placeholderRules.join('\n');
       cloned.appendChild(style);
     },
-  });
+  }).finally(forgetAutoMargins);
 }
