@@ -4,7 +4,6 @@ import { type CSSProperties, useEffect, useRef, useState } from 'react';
 
 import { cn } from '@/lib/utils';
 
-const MASK_URL = '/assets/crew-mask.png';
 /** How far the canvas reaches beyond the box of this component, so glyphs can be thrown out of it. */
 const MARGIN = 220;
 /** A press on one of these is a press on the page's controls, not a shove at the crew. */
@@ -33,7 +32,7 @@ export function Crew({ className }: { className?: string }) {
         import('./crew-scene'),
         import('./crew-model'),
       ]);
-      const [model] = await Promise.all([loadCrew(MASK_URL), loadGlyphFont()]);
+      const [model] = await Promise.all([loadCrew(), loadGlyphFont()]);
       if (gone) return;
       if (!model) throw new Error('the mask holds no crew');
 

@@ -18,7 +18,7 @@ import {
   WebGLRenderer,
 } from 'three';
 
-import { ASTRONAUT, type Arm, type CrewModel, DOG, NEAR_ARM } from './crew-model';
+import { ASTRONAUT, type Arm, type CrewModel, DOG, GLYPHS, NEAR_ARM } from './crew-model';
 
 /** The one accent colour. Keep in step with --turn-accent in index.css. */
 const ACCENT: [number, number, number] = [1.0, 0.42, 0.16];
@@ -26,8 +26,7 @@ const ACCENT: [number, number, number] = [1.0, 0.42, 0.16];
 const FIELD_OF_VIEW = 30;
 const MAX_PIXEL_RATIO = 2;
 
-/** The glyphs the two are made of; the atlas is a grid of them. */
-const GLYPHS = '01IXTHLUVYZKNAEF#$=+[]{}<>‡†¥µ¢§';
+/** The atlas is a grid of the glyphs. */
 const ATLAS_COLUMNS = 8;
 const ATLAS_ROWS = 4;
 const ATLAS_CELL = 64;

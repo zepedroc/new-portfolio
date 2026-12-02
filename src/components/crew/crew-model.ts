@@ -9,6 +9,11 @@
  * Units are cells; the origin is the middle of the mask, x to the right, y up, z towards the viewer.
  */
 
+const MASK_URL = '/assets/crew-mask.png';
+
+/** The glyphs the two are made of. */
+export const GLYPHS = '01IXTHLUVYZKNAEF#$=+[]{}<>‡†¥µ¢§';
+
 export const ASTRONAUT = 0;
 export const DOG = 1;
 const DUST = 2;
@@ -75,7 +80,7 @@ export interface CrewModel {
  * The joints of the two figures, measured on the mask as (column, row) on its 88 by 97 grid.
  * Measure them again if the mask is redrawn.
  */
-const RIG = {
+export const RIG = {
   columns: 88,
   rows: 97,
   collar: [67, 21],
@@ -105,7 +110,7 @@ const VISOR_SHADE = 0.5;
 const VISOR_TINT = 0.8;
 
 /** A small seeded generator, so the cloud is the same on every visit. */
-function randomFrom(seed: number): () => number {
+export function randomFrom(seed: number): () => number {
   let state = seed;
   return () => {
     state = (state + 0x6d2b79f5) | 0;
@@ -511,11 +516,19 @@ function buildCrew(pixels: Uint8ClampedArray, columns: number, rows: number): Cr
   };
 }
 
-/** Fetch the mask and build the cloud from it. */
-export async function loadCrew(maskUrl: string): Promise<CrewModel | null> {
+export interface CrewMask {
+  /** RGBA, white where a figure is. */
+  pixels: Uint8ClampedArray;
+  /** Size of the mask, in cells: one pixel is one cell. */
+  columns: number;
+  rows: number;
+}
+
+/** Fetch the mask the two figures are drawn in. */
+export async function loadMask(): Promise<CrewMask | null> {
   const image = new Image();
   image.decoding = 'async';
-  image.src = maskUrl;
+  image.src = MASK_URL;
   await image.decode();
 
   const canvas = document.createElement('canvas');
@@ -525,5 +538,11 @@ export async function loadCrew(maskUrl: string): Promise<CrewModel | null> {
   if (!context) return null;
   context.drawImage(image, 0, 0);
   const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
-  return buildCrew(data, canvas.width, canvas.height);
+  return { pixels: data, columns: canvas.width, rows: canvas.height };
+}
+
+/** Fetch the mask and build the cloud from it. */
+export async function loadCrew(): Promise<CrewModel | null> {
+  const mask = await loadMask();
+  return mask && buildCrew(mask.pixels, mask.columns, mask.rows);
 }
