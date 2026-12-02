@@ -28,3 +28,6 @@ dist-ssr
 .env
 .next
 next-env.d.ts
+
+# Reports left by review tools
+.claude/tmp
