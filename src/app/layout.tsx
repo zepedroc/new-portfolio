@@ -4,8 +4,6 @@ import { Inter, JetBrains_Mono } from 'next/font/google';
 import Navigation from '@/components/Navigation';
 import { ServiceHatch } from '@/components/hatch/ServiceHatch';
 import { PageTurnProvider } from '@/components/page-turn/PageTurnProvider';
-import { Toaster as SonnerToaster } from '@/components/ui/sonner';
-import { Toaster as AppToaster } from '@/components/ui/toaster';
 
 import '@/index.css';
 
@@ -37,8 +35,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <Analytics />
         <ServiceHatch />
         <PageTurnProvider header={<Navigation />}>{children}</PageTurnProvider>
-        <AppToaster />
-        <SonnerToaster />
       </body>
     </html>
   );
