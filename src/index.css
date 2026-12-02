@@ -759,11 +759,6 @@ Pure black and white aesthetic with sophisticated typography and spacing.
     border-bottom: 1px solid hsl(0 0% 100% / 0.12);
   }
 
-  .console-bar [data-state='submitted'],
-  .console-bar [data-state='streaming'] {
-    color: hsl(var(--turn-accent));
-  }
-
   .transcript {
     flex: 1;
     min-height: 0;
@@ -857,13 +852,23 @@ Pure black and white aesthetic with sophisticated typography and spacing.
     font-size: 0.85em;
   }
 
-  /* What the assistant did to the site, or what went wrong. */
+  /* The link the assistant leaves under a reply, or what went wrong. */
   .transcript-action {
     margin-top: 0.6rem;
     font-family: var(--font-mono);
     font-size: 0.75rem;
     letter-spacing: 0.04em;
     color: hsl(var(--turn-accent));
+  }
+
+  .transcript-action a {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+    transition: color 200ms ease;
+  }
+
+  .transcript-action a:hover {
+    color: hsl(var(--foreground));
   }
 
   .transcript-action[data-kind='error'] {
@@ -967,7 +972,8 @@ Pure black and white aesthetic with sophisticated typography and spacing.
   }
 
   .console-button:focus-visible,
-  .openers button:focus-visible {
+  .openers button:focus-visible,
+  .transcript-action a:focus-visible {
     outline: 1px solid hsl(var(--turn-accent));
     outline-offset: 2px;
   }

@@ -5,7 +5,6 @@ import { type ChangeEvent, type FormEvent, useEffect, useState } from 'react';
 import { ArrowUpRight, Loader2, Mail, Send, Sparkles, Wand2 } from 'lucide-react';
 import { FaGithub, FaLinkedin } from 'react-icons/fa';
 
-import { api } from '@/lib/api';
 import { takeArrival } from '@/lib/mission-control';
 
 const CHANNELS = [
@@ -20,6 +19,19 @@ const CHANNELS = [
 ];
 
 const EMPTY_FORM = { name: '', email: '', subject: '', message: '' };
+
+/** Ask one of the draft routes for a message. */
+async function requestDraft(path: string, body: Record<string, string>): Promise<string> {
+  const response = await fetch(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  if (!response.ok) throw new Error(`Draft request failed with status ${response.status}`);
+  const { draft } = (await response.json()) as { draft?: string };
+  if (!draft) throw new Error('No draft returned');
+  return draft;
+}
 
 const baseTime = () =>
   new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Lisbon' }).format(new Date());
@@ -107,12 +119,9 @@ export default function ContactPage() {
     setIsDrafting(true);
     setNotice(null);
     try {
-      const result = await api.post<{ draft?: string }, { name: string; email: string; subject: string }>(
-        'api/contact/draft',
-        { name: form.name, email: form.email, subject: form.subject },
-      );
-      if (!result.draft) throw new Error('No draft returned');
-      setForm((current) => ({ ...current, message: result.draft ?? '' }));
+      // The email stays here: the model has no use for it.
+      const draft = await requestDraft('/api/contact/draft', { name: form.name, subject: form.subject });
+      setForm((current) => ({ ...current, message: draft }));
       setHasDraft(true);
     } catch (error) {
       console.error('Error creating draft:', error);
@@ -127,12 +136,8 @@ export default function ContactPage() {
     setIsRevising(true);
     setNotice(null);
     try {
-      const result = await api.post<{ draft?: string }, { draft: string; comment: string }>('api/contact/draft/improve', {
-        draft: form.message,
-        comment: revision,
-      });
-      if (!result.draft) throw new Error('No draft returned');
-      setForm((current) => ({ ...current, message: result.draft ?? '' }));
+      const draft = await requestDraft('/api/contact/draft/improve', { draft: form.message, comment: revision });
+      setForm((current) => ({ ...current, message: draft }));
       setRevision('');
     } catch (error) {
       console.error('Error improving draft:', error);

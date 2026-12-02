@@ -13,8 +13,12 @@ export interface Mission {
   /** The last month of the mission; null while it is still under way. */
   end: Month | null;
   summary: string;
-  /** What was done; `when` dates a line that covers only part of the mission. */
-  highlights: ReadonlyArray<{ when?: string; text: string }>;
+  /**
+   * What was done; `when` dates a line that covers only part of the mission, and `stack` is what
+   * that part was built with. The log shows the stack of the whole mission; the chat assistant
+   * is told this one too.
+   */
+  highlights: ReadonlyArray<{ when?: string; text: string; stack?: readonly string[] }>;
   stack: readonly string[];
 }
 
@@ -33,22 +37,27 @@ export const MISSIONS: readonly Mission[] = [
       {
         when: 'Apr 2026 – Present',
         text: 'Fullstack development of GIS 2.0 for Saúde+, a health insurance management platform',
+        stack: ['Laravel', 'PHP', 'React.js', 'TypeScript', 'Vite', 'TanStack Query', 'Tailwind CSS', 'Vitest', 'Pest', 'AWS'],
       },
       {
         when: 'Jul 2025 – Apr 2026',
         text: 'Contributed to Pulse development - internal web platform for employee management processes',
+        stack: ['Next.js', 'NestJS', 'SQL', 'Cursor', 'SQL Server Management Studio'],
       },
       {
         when: 'Jan 2024 – Jul 2025',
         text: 'Led team development of Praxis by Emergn learning platform for product managers',
+        stack: ['Next.js', 'NestJS', 'MongoDB', 'Playwright', 'Cursor', 'Figma', 'GraphQL', 'DatoCMS', 'React.js'],
       },
       {
         when: 'Jan 2023 – Dec 2023',
         text: 'Developed analytics dashboard and chatbot for Emergn Learning Platform',
+        stack: ['Next.js', 'NestJS', 'Cypress', 'Git', 'DatoCMS', 'TypeScript', 'SASS', 'MongoDB', 'LlamaIndex', 'Figma'],
       },
       {
         when: 'Jun 2022 – Jan 2023',
         text: 'Enhanced Fiori Elements by developing new frontend components for Fiori Apps',
+        stack: ['JavaScript', 'TypeScript', 'XML', 'SAPUI5', 'Git', 'Jest'],
       },
     ],
     stack: [

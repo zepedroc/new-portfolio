@@ -1,6 +1,6 @@
 ## José Mota — Portfolio
 
-Minimal, black-and-white portfolio built with Next.js App Router and Tailwind CSS. It features a chat assistant powered by Groq via the AI SDK, an AI-enhanced contact form with draft generation and improvement capabilities, and an experience timeline.
+Minimal, black-and-white portfolio built with Next.js App Router and Tailwind CSS. It features a chat assistant and an AI-enhanced contact form, both served through the Vercel AI Gateway with the AI SDK. The contact form comes with draft generation and improvement capabilities, and an experience timeline.
 
 ## Architecture
 
@@ -19,22 +19,21 @@ flowchart TB
         end
         subgraph API["API Routes"]
             ChatAPI["/api/chat"]
-            BackendProxy["/api/backend/*"]
+            DraftAPI["/api/contact/draft, /api/contact/draft/improve"]
         end
     end
 
     subgraph External["☁️ External Services"]
-        Groq["Groq API (LLM)"]
+        Gateway["Vercel AI Gateway (LLM)"]
         Formspree["Formspree (Form Submissions)"]
-        FastAPI["FastAPI Backend (Draft AI)"]
     end
 
     UI --> Pages
     Chat --> ChatAPI
-    Contact --> BackendProxy
+    Contact --> DraftAPI
     Contact -.->|"POST form"| Formspree
-    ChatAPI -->|"AI SDK"| Groq
-    BackendProxy -->|"Proxy"| FastAPI
+    ChatAPI -->|"AI SDK"| Gateway
+    DraftAPI -->|"AI SDK"| Gateway
 ```
 
 ### Tech stack
@@ -43,9 +42,9 @@ flowchart TB
 - **Styling**: Tailwind CSS v4
 - **UI Components**: shadcn/ui
 - **Icons**: lucide-react, react-icons
-- **AI & Backend**:
-  - **Chat**: Vercel AI SDK (`ai`) + `@ai-sdk/groq` (server route at `/api/chat`)
-  - **Contact Form AI**: FastAPI backend (separate service) proxied through `/api/backend`
+- **AI**: Vercel AI SDK (`ai`) through the Vercel AI Gateway, with one model for everything, named in `src/lib/ai.ts`
+  - **Chat**: server route at `/api/chat`
+  - **Contact Form AI**: server routes at `/api/contact/draft` and `/api/contact/draft/improve`
 - **Form Handling**: Formspree for form submission
 - **Content**: react-markdown with remark-gfm for markdown rendering
 - **Analytics**: `@vercel/analytics`
@@ -54,9 +53,9 @@ flowchart TB
 
 - **Home**: Hero with minimalist aesthetic
 - **Experience**: Work history with technologies and achievements
-- **Chat**: Conversational assistant about José (`/chat` → `/api/chat`) powered by Groq
+- **Chat**: Conversational assistant about José (`/chat` → `/api/chat`)
 - **Contact Form**: AI-enhanced contact form with two powerful features:
-  - **Create Draft**: Generate a professional draft message based on your name, email, and subject. Simply fill in the basic fields and click the sparkles icon to let AI craft your message.
+  - **Create Draft**: Generate a professional draft message based on your name and subject. Simply fill in the basic fields and click the sparkles icon to let AI craft your message.
   - **Improve Draft**: Refine your draft with specific instructions. Add feedback about tone, length, or details, and the AI will enhance your message accordingly.
 - **Global navigation** and glass-style UI
 
@@ -70,9 +69,8 @@ npm install
 
 Notes:
 
-- **Chat Assistant**: Uses Groq via `@ai-sdk/groq` with model `openai/gpt-oss-120b`. An active `GROQ_API_KEY` is required.
+- **Chat Assistant and Contact Form AI Features**: Both call the model named in `src/lib/ai.ts` through the Vercel AI Gateway. Locally, an `AI_GATEWAY_API_KEY` is required; on Vercel the project's own token is used.
 - **Contact Form Submission**: Posts to `https://formspree.io/f/<id>` using `NEXT_PUBLIC_FORMSPREE_FORM_ID`.
-- **Contact Form AI Features**: The draft generation and improvement features require a FastAPI backend service. The Next.js app proxies requests to this backend via `/api/backend`. Ensure your FastAPI service is running and accessible at the `FASTAPI_URL` specified.
 
 ### Development
 

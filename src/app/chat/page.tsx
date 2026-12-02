@@ -1,6 +1,6 @@
 'use client';
 
-import { type ComponentProps, type FormEvent, useEffect, useRef, useState } from 'react';
+import { type ComponentProps, type FormEvent, Fragment, useEffect, useRef, useState } from 'react';
 
 import { type UIMessage, getToolOrDynamicToolName, isToolOrDynamicToolUIPart } from 'ai';
 import { ArrowUp, RotateCcw } from 'lucide-react';
@@ -10,12 +10,10 @@ import remarkGfm from 'remark-gfm';
 
 import { useChat } from '@ai-sdk/react';
 
-import { currentSession, newSession, setNavigator } from '@/components/chat/session';
+import { currentSession, newSession } from '@/components/chat/session';
 import { TurnLink } from '@/components/page-turn/TurnLink';
-import { usePageTurn } from '@/components/page-turn/context';
 
-import { MISSIONS } from '@/data/missions';
-import { DRAFT_MESSAGE, OPEN_PAGE } from '@/lib/mission-control';
+import { leaveForArrival, offeredLink, spokenLine } from '@/lib/mission-control';
 
 /** Things to ask, offered while nothing has been asked yet. */
 const OPENERS = [
@@ -24,17 +22,6 @@ const OPENERS = [
   'What is his stack?',
   "I'd like to get in touch with him",
 ];
-
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null;
-
-/** What the assistant did to the site, in a few words, for the transcript. */
-function describeAction(toolName: string, input: unknown): string | null {
-  if (toolName === DRAFT_MESSAGE) return 'Opening Contact with a draft';
-  if (toolName !== OPEN_PAGE || !isRecord(input) || typeof input.page !== 'string') return null;
-  const mission = MISSIONS.find((entry) => entry.number === input.mission);
-  const page = input.page.charAt(0).toUpperCase() + input.page.slice(1);
-  return mission ? `Opening ${page} · Mission ${String(mission.number).padStart(2, '0')}, ${mission.company}` : `Opening ${page}`;
-}
 
 /** Links in an answer: one to a page of this site turns to it, any other opens beside it. */
 function AnswerLink({ href = '', children }: ComponentProps<'a'>) {
@@ -48,6 +35,7 @@ function AnswerLink({ href = '', children }: ComponentProps<'a'>) {
 
 function Entry({ message }: { message: UIMessage }) {
   const fromVisitor = message.role === 'user';
+  const spoke = message.parts.some((part) => part.type === 'text' && part.text.trim());
   return (
     <div className="transcript-entry" data-from={fromVisitor ? 'visitor' : 'control'}>
       <p className="transcript-speaker">{fromVisitor ? 'You' : 'Mission control'}</p>
@@ -62,12 +50,27 @@ function Entry({ message }: { message: UIMessage }) {
           );
         }
         if (isToolOrDynamicToolUIPart(part)) {
-          const action = describeAction(getToolOrDynamicToolName(part), part.input);
-          return action ? (
-            <p key={index} className="transcript-action">
-              → {action}
-            </p>
-          ) : null;
+          // The link only appears once the whole call has arrived, after the line it carries.
+          const arrived = part.state !== 'input-streaming';
+          const link = arrived ? offeredLink(getToolOrDynamicToolName(part), part.input) : null;
+          // That line is the reply, unless the assistant wrote one itself.
+          const line = spoke ? null : spokenLine(part.input);
+          return (
+            <Fragment key={index}>
+              {line && (
+                <div className="transcript-text">
+                  <p>{line}</p>
+                </div>
+              )}
+              {link && (
+                <p className="transcript-action">
+                  <TurnLink href={link.href} onTurn={() => leaveForArrival(link.arrival)}>
+                    → {link.label}
+                  </TurnLink>
+                </p>
+              )}
+            </Fragment>
+          );
         }
         return null;
       })}
@@ -78,7 +81,6 @@ function Entry({ message }: { message: UIMessage }) {
 export default function ChatPage() {
   const [session, setSession] = useState(currentSession);
   const { messages, status, sendMessage } = useChat({ chat: session });
-  const { turnTo } = usePageTurn();
 
   const [input, setInput] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
@@ -87,12 +89,6 @@ export default function ChatPage() {
   const waiting = status === 'submitted';
   const busy = waiting || status === 'streaming';
   const conversation = messages.filter((message) => message.role !== 'system');
-
-  // While this page is on screen, the assistant turns pages the way the rest of the site does.
-  useEffect(() => {
-    setNavigator(turnTo);
-    return () => setNavigator(null);
-  }, [turnTo]);
 
   // Ready to type on arrival, but only with a keyboard at hand: on a touch screen, focusing the
   // field would bring the on-screen keyboard up over the page before anything was asked.
@@ -142,8 +138,9 @@ export default function ChatPage() {
         <section className="console mt-6 sm:mt-10" aria-label="Conversation">
           <div className="console-bar">
             <span className="log-label">Channel 01</span>
-            <span className="log-label" data-state={status} aria-live="polite">
-              {waiting ? 'Sending' : status === 'streaming' ? 'Receiving' : status === 'error' ? 'Signal lost' : 'Link open'}
+            {/* Not shown: what the channel is doing, said to a screen reader as it changes. */}
+            <span className="sr-only" data-state={status} aria-live="polite">
+              {waiting ? 'Sending' : status === 'streaming' ? 'Receiving' : status === 'error' ? 'Signal lost' : ''}
             </span>
           </div>
 
