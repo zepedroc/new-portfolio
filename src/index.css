@@ -54,8 +54,9 @@
   --animate-minimal-pulse: minimal-pulse 2s ease-in-out infinite;
   --animate-scan: scan 3s linear infinite;
 
-  --font-sans: Inter, system-ui, -apple-system, sans-serif;
-  --font-mono: JetBrains Mono, Fira Code, ui-monospace, SF Mono, Menlo, Consolas, monospace;
+  /* Inter and JetBrains Mono, loaded in app/layout.tsx, which sets the two variables on <html>. */
+  --font-sans: var(--font-inter), system-ui, -apple-system, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), Fira Code, ui-monospace, SF Mono, Menlo, Consolas, monospace;
 
   --text-xs: 0.75rem;
   --text-xs--line-height: 1.5;
@@ -308,7 +309,7 @@ Pure black and white aesthetic with sophisticated typography and spacing.
 
   body {
     @apply bg-background text-foreground;
-    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    font-family: var(--font-sans);
     font-feature-settings: 'cv08', 'cv05', 'cv02', 'cv03';
     background: 
       radial-gradient(circle at 25% 25%, hsl(0 0% 2%) 0%, transparent 50%),

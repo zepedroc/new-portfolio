@@ -235,11 +235,13 @@ export class TurnController {
     if (!canvas) return null;
     try {
       // three.js and the snapshot library are only fetched here, away from the first load.
-      const [{ SheetRenderer: Renderer }, { snapshotElement: snapshot }] = await Promise.all([
+      const [{ SheetRenderer: Renderer }, { snapshotElement: snapshot, embeddedFonts }] = await Promise.all([
         import('./sheet-renderer'),
         import('./snapshot'),
       ]);
       this.snapshot = snapshot;
+      // Have the fonts read ahead of the first photograph too.
+      void embeddedFonts();
       this.renderer ??= new Renderer(canvas);
     } catch (error) {
       console.warn('Page turn: no WebGL, falling back to plain navigation.', error);

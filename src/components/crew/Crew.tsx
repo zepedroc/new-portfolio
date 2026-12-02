@@ -29,8 +29,11 @@ export function Crew({ className }: { className?: string }) {
 
     const begin = async () => {
       // three.js is only fetched here, away from the first load.
-      const [{ CrewScene }, { loadCrew }] = await Promise.all([import('./crew-scene'), import('./crew-model')]);
-      const model = await loadCrew(MASK_URL);
+      const [{ CrewScene, loadGlyphFont }, { loadCrew }] = await Promise.all([
+        import('./crew-scene'),
+        import('./crew-model'),
+      ]);
+      const [model] = await Promise.all([loadCrew(MASK_URL), loadGlyphFont()]);
       if (gone) return;
       if (!model) throw new Error('the mask holds no crew');
 

@@ -137,6 +137,18 @@ const FRAGMENT_SHADER = /* glsl */ `
   }
 `;
 
+/** The font the glyphs are drawn in: the page's own monospace, in bold. */
+const glyphFont = () =>
+  `700 ${ATLAS_CELL * 0.78}px ${getComputedStyle(document.documentElement).getPropertyValue('--font-mono')}`;
+
+/**
+ * Have the glyphs' font loaded. A canvas draws with whatever is there at that instant: asked
+ * for a font still on its way, it draws in the next one down the list and never looks again.
+ */
+export async function loadGlyphFont(): Promise<void> {
+  await document.fonts.load(glyphFont(), GLYPHS).catch(() => {});
+}
+
 function drawAtlas(): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
   canvas.width = ATLAS_COLUMNS * ATLAS_CELL;
@@ -149,7 +161,7 @@ function drawAtlas(): HTMLCanvasElement {
   context.fillStyle = '#fff';
   context.textAlign = 'center';
   context.textBaseline = 'middle';
-  context.font = `700 ${ATLAS_CELL * 0.78}px 'JetBrains Mono', ui-monospace, 'Cascadia Mono', Consolas, Menlo, monospace`;
+  context.font = glyphFont();
   Array.from(GLYPHS).forEach((glyph, index) => {
     const column = index % ATLAS_COLUMNS;
     const row = Math.floor(index / ATLAS_COLUMNS);
