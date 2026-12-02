@@ -158,13 +158,6 @@
   }
 }
 
-@utility glass-card {
-  background: hsl(var(--glass-bg));
-  backdrop-filter: blur(10px) saturate(180%);
-  border: 1px solid hsl(var(--glass-border));
-  box-shadow: var(--shadow-subtle);
-}
-
 @utility minimal-glow {
   box-shadow: var(--glow-white);
 }
@@ -267,10 +260,6 @@ Pure black and white aesthetic with sophisticated typography and spacing.
     /* The one accent colour: the glow of a turning page. Keep in step with sheet-renderer.ts. */
     --turn-accent: 18 100% 58%;
 
-    /* Minimalist effects */
-    --glass-bg: hsl(0 0% 0% / 0.8);
-    --glass-border: hsl(0 0% 100% / 0.1);
-    
     /* Shadows */
     --shadow-subtle: 0 2px 20px hsl(0 0% 0% / 0.9);
     --shadow-strong: 0 8px 40px hsl(0 0% 0% / 0.95);
@@ -363,6 +352,10 @@ Pure black and white aesthetic with sophisticated typography and spacing.
     scrollbar-width: none;
     touch-action: pan-y pinch-zoom;
     overscroll-behavior-x: none;
+    /* A layer of its own, and on one of those the browser draws text in greys, as the
+       photograph has it. Left to itself, a screen scaled to 100% or 125% gets the coloured
+       fringes of subpixel text, and they go out the moment the photograph is laid. */
+    will-change: transform;
   }
 
   .page-sheet-scroll::-webkit-scrollbar {
@@ -483,6 +476,143 @@ Pure black and white aesthetic with sophisticated typography and spacing.
   [data-turning='true'] .page-corner::after,
   [data-turning='true'] .page-corner-label {
     opacity: 0;
+  }
+}
+
+/* The running head: whose book this is, and its pages in reading order. It lies on the sheet and
+   turns with the page. Set like the corners at the bottom of the screen, and as far in as their
+   labels, so the four of them frame the page. */
+@layer components {
+  .site-nav {
+    position: fixed;
+    inset: 0 0 auto 0;
+    z-index: 50;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    height: 4rem;
+    padding-inline: 1.25rem;
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    line-height: 1rem;
+    /* A letter of JetBrains Mono is 0.6em wide: 6.6px here. The spacing brings each to a whole
+       number of pixels, 8 of them, so that every name, and the beacon beside one, starts on a
+       whole pixel. A box that starts between two is drawn a pixel off in the photograph. */
+    letter-spacing: 1.4px;
+    text-transform: uppercase;
+    white-space: nowrap;
+    /* The page between the name and the pages is still the page. */
+    pointer-events: none;
+  }
+
+  /* What scrolls up under it goes dark before it gets there. */
+  .site-nav::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto 0;
+    z-index: -1;
+    height: 6rem;
+    background: linear-gradient(to bottom, hsl(var(--background)) 45%, hsl(var(--background) / 0));
+  }
+
+  .site-nav a {
+    position: relative;
+    display: block;
+    padding-block: 0.25rem;
+    color: hsl(var(--muted-foreground));
+    pointer-events: auto;
+    transition: color 200ms ease;
+  }
+
+  /* More to press than the small print itself. */
+  .site-nav a::after {
+    content: '';
+    position: absolute;
+    inset: -0.8rem -0.6rem;
+  }
+
+  /* The initials are two letters wide: more still. */
+  .site-nav .site-nav-brand::after {
+    inset-inline: -1rem;
+  }
+
+  .site-nav a:hover {
+    color: hsl(var(--turn-accent));
+  }
+
+  .site-nav a:focus-visible {
+    outline: 1px solid hsl(var(--turn-accent));
+    outline-offset: 4px;
+  }
+
+  .site-nav .site-nav-brand,
+  .site-nav a[aria-current='page'] {
+    color: hsl(var(--foreground));
+  }
+
+  .site-nav-pages {
+    display: flex;
+    gap: 1.5rem;
+  }
+
+  /* A letter's width between the number and the name. */
+  .site-nav-number {
+    margin-right: 9px;
+    color: hsl(0 0% 100% / 0.4);
+    transition: color 200ms ease;
+  }
+
+  .site-nav a:hover .site-nav-number {
+    color: inherit;
+  }
+
+  /* The page being read, lit like the entry of the log it is. */
+  .site-nav .log-beacon {
+    position: absolute;
+    top: 50%;
+    right: calc(100% + 7px);
+    margin-top: -3px;
+  }
+
+  .site-nav-wide {
+    display: none;
+  }
+
+  /* The narrowest phones: smaller print, 7 pixels to the letter, so that the four names still fit. */
+  @media (width < 22.5rem) {
+    .site-nav {
+      font-size: 0.625rem;
+      letter-spacing: 1px;
+    }
+
+    .site-nav-pages {
+      gap: 1.25rem;
+    }
+  }
+
+  /* With room: the name in full, the pages numbered, and 9 pixels to the letter. */
+  @media (width >= 40rem) {
+    .site-nav {
+      padding-inline: 46px;
+      letter-spacing: 2.4px;
+    }
+
+    .site-nav-pages {
+      gap: 2.25rem;
+    }
+
+    .site-nav-wide {
+      display: inline;
+    }
+
+    .site-nav-narrow {
+      display: none;
+    }
+
+    .site-nav .log-beacon {
+      right: calc(100% + 10px);
+    }
   }
 }
 
