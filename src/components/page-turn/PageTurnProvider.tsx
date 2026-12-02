@@ -1,10 +1,21 @@
 'use client';
 
-import { type PointerEvent as ReactPointerEvent, type ReactNode, useCallback, useEffect, useMemo, useRef } from 'react';
+import {
+  type MouseEvent as ReactMouseEvent,
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+  startTransition,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 
 import type { Route } from 'next';
 import { usePathname, useRouter } from 'next/navigation';
 
+import { PageLayer } from './PageLayer';
 import { PAGES, PageTurnContext } from './context';
 import type { TurnSide } from './curl';
 import { TurnController } from './turn-controller';
@@ -43,6 +54,17 @@ const isTyping = (target: EventTarget | null) =>
   target instanceof HTMLElement &&
   (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName));
 
+/** The part of the Navigation API used here; TypeScript does not describe it yet. */
+interface BrowserNavigation extends EventTarget {
+  readonly currentEntry: { readonly index: number } | null;
+}
+interface EntryChangeEvent extends Event {
+  readonly navigationType: string | null;
+  readonly from: { readonly index: number };
+}
+
+const browserNavigation = () => (window as Window & { navigation?: BrowserNavigation }).navigation;
+
 declare global {
   interface Window {
     /** Development aid: hold a turn at a given moment. See `TurnController.freeze`. */
@@ -64,38 +86,50 @@ interface PageTurnProviderProps {
 /**
  * Makes the app a book: wraps the current route in a sheet, and turns that sheet when the
  * route changes through `turnTo`, a `TurnLink`, a drag on a bottom corner, a sideways swipe on a
- * touch screen, or an arrow key.
+ * touch screen, an arrow key, or the browser's back and forward buttons.
  */
 export function PageTurnProvider({ header, children }: PageTurnProviderProps) {
   const router = useRouter();
   const pathname = usePathname();
 
+  // The page the reader is looking at. It is the route, except for the moment a turn needs to
+  // photograph the page the route has just left: the swap is made under the photograph.
+  const [shown, setShown] = useState(pathname);
+  // The page a drag started from, kept alive out of sight until the drag is settled.
+  const [kept, setKept] = useState<string | null>(null);
+
   const sheetRef = useRef<HTMLDivElement>(null);
-  const scrollRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const controllerRef = useRef<TurnController | null>(null);
 
   const pathnameRef = useRef(pathname);
+  const shownRef = useRef(shown);
   const waitingRef = useRef<Array<{ href: string; resolve: () => void }>>([]);
-  const originRef = useRef({ href: pathname, scrollTop: 0 });
+  /** The route a turn asked for: it is shown as soon as it is there. */
+  const expectedRef = useRef<string | null>(null);
+  /** The page the last turn left, for a drag let go too early to go back to. */
+  const originRef = useRef(pathname);
+  /** The last trip through the browser's history: to which page, and which way. */
+  const traversalRef = useRef<{ to: string; side: TurnSide } | null>(null);
   /** A finger on the page that may be, or already is, turning it. `side` is set once it is. */
   const swipeRef = useRef<{ pointerId: number; x: number; y: number; side: TurnSide | null } | null>(null);
 
-  // A route is "there" once it has rendered and the browser has painted it.
-  useEffect(() => {
-    pathnameRef.current = pathname;
-    scrollRef.current?.scrollTo(0, 0);
+  // Swapping pages waits for the new one to be ready to draw, with the old one still up.
+  const show = useCallback((href: string) => startTransition(() => setShown(href)), []);
 
-    const arrived = waitingRef.current.filter((waiting) => waiting.href === pathname);
+  // A page is "there" once it has rendered and the browser has painted it.
+  useEffect(() => {
+    shownRef.current = shown;
+    const arrived = waitingRef.current.filter((waiting) => waiting.href === shown);
     if (arrived.length === 0) return;
-    waitingRef.current = waitingRef.current.filter((waiting) => waiting.href !== pathname);
+    waitingRef.current = waitingRef.current.filter((waiting) => waiting.href !== shown);
     requestAnimationFrame(() => requestAnimationFrame(() => arrived.forEach((waiting) => waiting.resolve())));
-  }, [pathname]);
+  }, [shown]);
 
   const arrivalOf = useCallback(
     (href: string) =>
       new Promise<void>((resolve) => {
-        if (pathnameRef.current === href) {
+        if (shownRef.current === href) {
           resolve();
           return;
         }
@@ -105,26 +139,86 @@ export function PageTurnProvider({ header, children }: PageTurnProviderProps) {
     [],
   );
 
+  // Back and forward in the browser's history turn the page that same way, where the browser
+  // says which way it went. Where it does not, the order of the pages decides, as for a link.
+  useEffect(() => {
+    const navigation = browserNavigation();
+    if (!navigation) return;
+    const onEntryChange = (event: Event) => {
+      const { navigationType, from } = event as EntryChangeEvent;
+      const index = navigation.currentEntry?.index ?? -1;
+      if (navigationType !== 'traverse' || index < 0 || from.index < 0 || index === from.index) return;
+      traversalRef.current = { to: window.location.pathname, side: index < from.index ? 'backward' : 'forward' };
+    };
+    navigation.addEventListener('currententrychange', onEntryChange);
+    return () => navigation.removeEventListener('currententrychange', onEntryChange);
+  }, []);
+
+  // The route changed. A turn that asked for it has the old page under its photograph already.
+  // Otherwise it changed by itself, as the browser's back and forward buttons do: the old page
+  // stays up until it is photographed, and then turns like any other.
+  useEffect(() => {
+    pathnameRef.current = pathname;
+    const traversal = traversalRef.current;
+    traversalRef.current = null;
+    if (pathname === shownRef.current) return;
+
+    const controller = controllerRef.current;
+    const expected = expectedRef.current === pathname;
+    if (expected) expectedRef.current = null;
+    if (expected || !controller || prefersReducedMotion()) {
+      show(pathname);
+      return;
+    }
+    if (controller.busy) {
+      // Under the photograph the swap is not seen. Before it is laid, leave things be: the turn
+      // being prepared goes on to a route of its own, or picks this one up when it ends.
+      if (controller.covering) show(pathname);
+      return;
+    }
+    const side = traversal?.to === pathname ? traversal.side : sideBetween(shownRef.current, pathname);
+    void controller.follow(side);
+  }, [pathname, show]);
+
   useEffect(() => {
     const controller = new TurnController({
       sheet: () => sheetRef.current,
       canvas: () => canvasRef.current,
-      navigate: (href) => {
-        originRef.current = { href: pathnameRef.current, scrollTop: scrollRef.current?.scrollTop ?? 0 };
+      navigate: (href, keepOrigin = false) => {
+        originRef.current = shownRef.current;
+        if (keepOrigin) setKept(shownRef.current);
+        expectedRef.current = href;
         const arrival = arrivalOf(href);
-        router.push(href as Route);
+        if (pathnameRef.current === href) show(href);
+        else router.push(href as Route);
         return arrival;
       },
-      retreat: async () => {
+      catchUp: () => {
+        const href = pathnameRef.current;
+        expectedRef.current = href;
+        const arrival = arrivalOf(href);
+        show(href);
+        return arrival;
+      },
+      retreat: () => {
         const origin = originRef.current;
-        const arrival = arrivalOf(origin.href);
-        router.back();
-        await arrival;
-        scrollRef.current?.scrollTo(0, origin.scrollTop);
+        expectedRef.current = origin;
+        const arrival = arrivalOf(origin);
+        // Going back is only right while the route is still the one the turn went to.
+        if (pathnameRef.current === origin) show(origin);
+        else router.back();
+        return arrival;
       },
       onBusyChange: (busy) => {
-        if (busy) document.documentElement.dataset.turning = 'true';
-        else delete document.documentElement.dataset.turning;
+        if (busy) {
+          document.documentElement.dataset.turning = 'true';
+          return;
+        }
+        delete document.documentElement.dataset.turning;
+        expectedRef.current = null;
+        setKept(null);
+        // Whatever happened during the turn, it ends on the route the browser is on.
+        show(pathnameRef.current);
       },
     });
     controllerRef.current = controller;
@@ -150,7 +244,7 @@ export function PageTurnProvider({ header, children }: PageTurnProviderProps) {
       delete window.__pageTurn;
       delete document.documentElement.dataset.turning;
     };
-  }, [arrivalOf, router]);
+  }, [arrivalOf, router, show]);
 
   const turnTo = useCallback(
     (href: string) => {
@@ -167,7 +261,7 @@ export function PageTurnProvider({ header, children }: PageTurnProviderProps) {
     [router],
   );
 
-  const pageIndex = indexOfPage(pathname);
+  const pageIndex = indexOfPage(shown);
   const nextPage = pageIndex >= 0 ? PAGES[pageIndex + 1] : undefined;
   const previousPage = pageIndex > 0 ? PAGES[pageIndex - 1] : undefined;
   const nextHref = nextPage?.href;
@@ -201,6 +295,10 @@ export function PageTurnProvider({ header, children }: PageTurnProviderProps) {
     'data-disabled': page ? undefined : 'true',
     'aria-hidden': true,
     children: <span className="page-corner-label">{page?.name}</span>,
+    // A press here must not start a selection. Safari would select the labels as the corner is
+    // dragged and, the next time, drag that selection as text to drop somewhere: the pointer is
+    // then never said to be let go, and the sheet stays in the air.
+    onMouseDown: (event: ReactMouseEvent<HTMLDivElement>) => event.preventDefault(),
     onPointerDown: (event: ReactPointerEvent<HTMLDivElement>) => {
       const controller = controllerRef.current;
       if (!page || !controller || controller.busy || event.button !== 0 || prefersReducedMotion()) return;
@@ -273,15 +371,20 @@ export function PageTurnProvider({ header, children }: PageTurnProviderProps) {
     },
   };
 
-  const context = useMemo(() => ({ turnTo }), [turnTo]);
+  const context = useMemo(() => ({ page: shown, turnTo }), [shown, turnTo]);
+
+  // In an order that never changes: a layer moved in the document would lose its scroll.
+  const layers = Array.from(new Set(kept === null ? [shown] : [shown, kept])).sort();
 
   return (
     <PageTurnContext.Provider value={context}>
       <div ref={sheetRef} className="page-sheet" {...sheetProps}>
         {header}
-        <div ref={scrollRef} className="page-sheet-scroll">
-          {children}
-        </div>
+        {layers.map((href) => (
+          <PageLayer key={href} current={href === pathname} hidden={href !== shown}>
+            {children}
+          </PageLayer>
+        ))}
       </div>
 
       <canvas ref={canvasRef} className="page-turn-canvas" aria-hidden="true" />

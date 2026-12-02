@@ -11,6 +11,8 @@ export const PAGES: ReadonlyArray<{ href: string; name: string }> = [
 ];
 
 interface PageTurn {
+  /** The page in front of the reader. Mid-turn, the route may already be on the next one. */
+  page: string;
   /** Go to `href` by turning the page. */
   turnTo: (href: string) => void;
 }

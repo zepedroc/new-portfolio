@@ -353,9 +353,11 @@ Pure black and white aesthetic with sophisticated typography and spacing.
     transition: none;
   }
 
-  /* No scrollbar: it would make the page a pixel narrower than its photograph. */
+  /* A page, scrolling by itself. Two can lie on the sheet at once: see PageLayer.
+     No scrollbar: it would make the page a pixel narrower than its photograph. */
   .page-sheet-scroll {
-    height: 100%;
+    position: absolute;
+    inset: 0;
     overflow-y: auto;
     scrollbar-width: none;
     touch-action: pan-y pinch-zoom;
@@ -364,6 +366,11 @@ Pure black and white aesthetic with sophisticated typography and spacing.
 
   .page-sheet-scroll::-webkit-scrollbar {
     display: none;
+  }
+
+  /* The page a drag started from waits out of sight, and goes on living meanwhile. */
+  .page-sheet-scroll[data-hidden='true'] {
+    visibility: hidden;
   }
 
   .page-turn-canvas {
@@ -392,6 +399,9 @@ Pure black and white aesthetic with sophisticated typography and spacing.
     height: 64px;
     cursor: grab;
     touch-action: none;
+    /* A handle, not text to select. */
+    -webkit-user-select: none;
+    user-select: none;
   }
 
   .page-corner[data-side='forward'] {

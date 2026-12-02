@@ -17,9 +17,14 @@ interface TurnHooks {
   sheet: () => HTMLElement | null;
   /** The transparent canvas laid over the page. */
   canvas: () => HTMLCanvasElement | null;
-  /** Go to a route. Resolves once that route is painted. */
-  navigate: (href: string) => Promise<void>;
-  /** Undo the last `navigate`. Resolves once the previous route is painted again. */
+  /**
+   * Go to a route. Resolves once that route is painted.
+   * With `keepOrigin`, the page left behind stays alive out of sight, for `retreat` to bring back.
+   */
+  navigate: (href: string, keepOrigin?: boolean) => Promise<void>;
+  /** Show the route the browser has already gone to. Resolves once that route is painted. */
+  catchUp: () => Promise<void>;
+  /** Undo the last `navigate`. Resolves once the page it left is painted again, as it was. */
   retreat: () => Promise<void>;
   /** Told whenever a turn starts or ends. */
   onBusyChange?: (busy: boolean) => void;
@@ -49,6 +54,7 @@ const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() 
  */
 export class TurnController {
   private phase: Phase = 'idle';
+  private laid = false;
   private renderer: SheetRenderer | null = null;
   private snapshot: typeof snapshotElement | null = null;
   private side: TurnSide = 'forward';
@@ -73,23 +79,40 @@ export class TurnController {
     return this.phase !== 'idle';
   }
 
+  /** Is the photograph lying over the page? What changes underneath it is then not seen. */
+  get covering(): boolean {
+    return this.laid;
+  }
+
   /** Load the renderer ahead of the first turn, so that turn does not wait for it. */
   async warmUp(): Promise<void> {
     await this.ensureRenderer();
   }
 
   /** Turn to `href` without a pointer: what a click on a link does. */
-  async turnTo(href: string, side: TurnSide): Promise<void> {
+  turnTo(href: string, side: TurnSide): Promise<void> {
+    return this.turn(side, () => this.hooks.navigate(href));
+  }
+
+  /**
+   * The route changed without being asked to, as the browser's back and forward buttons do,
+   * and the page shown is still the one before: turn to the new one all the same.
+   */
+  follow(side: TurnSide): Promise<void> {
+    return this.turn(side, () => this.hooks.catchUp());
+  }
+
+  private async turn(side: TurnSide, arrive: () => Promise<void>): Promise<void> {
     if (this.phase !== 'idle') return;
     this.setPhase('preparing');
 
     if (!(await this.prepare(side))) {
       this.finish();
-      await this.hooks.navigate(href);
+      await arrive();
       return;
     }
 
-    await this.hooks.navigate(href);
+    await arrive();
     await this.playAuto(0);
     this.finish();
   }
@@ -109,9 +132,10 @@ export class TurnController {
     }
 
     // Until the next page is there, show nothing under the sheet rather than the old page.
+    // The old page is kept: letting go too early must bring it back as it was.
     const sheet = this.hooks.sheet();
     if (sheet) sheet.dataset.arriving = 'true';
-    this.arrival = this.hooks.navigate(href).then(() => {
+    this.arrival = this.hooks.navigate(href, true).then(() => {
       if (sheet) delete sheet.dataset.arriving;
     });
 
@@ -165,7 +189,7 @@ export class TurnController {
       this.arrival,
     ]);
 
-    // Let go too early: the sheet is flat again and hides the page going back underneath.
+    // Let go too early: the sheet is flat again and hides the page coming back underneath.
     if (!commit) await this.hooks.retreat();
     this.finish();
   }
@@ -259,6 +283,7 @@ export class TurnController {
     renderer.setSnapshot(snapshot);
     this.draw();
     canvas.dataset.active = 'true';
+    this.laid = true;
     this.startLoop();
     await nextFrame();
     return true;
@@ -320,6 +345,7 @@ export class TurnController {
     const sheet = this.hooks.sheet();
     if (sheet) delete sheet.dataset.arriving;
     this.renderer?.clear();
+    this.laid = false;
     this.setPhase('idle');
   }
 }

@@ -4,14 +4,15 @@ import { useState } from 'react';
 
 import { Home, Mail, Menu, MessageCircle, User, X } from 'lucide-react';
 import type { Route } from 'next';
-import { usePathname } from 'next/navigation';
 
 import { TurnLink } from '@/components/page-turn/TurnLink';
+import { usePageTurn } from '@/components/page-turn/context';
 import { Button } from '@/components/ui/button';
 
 const Navigation = () => {
   const [isOpen, setIsOpen] = useState(false);
-  const pathname = usePathname();
+  // The page in front of the reader, not the route: the menu turns with its page.
+  const { page } = usePageTurn();
 
   const navItems = [
     { path: '/' as Route, label: 'Home', icon: Home },
@@ -20,7 +21,7 @@ const Navigation = () => {
     { path: '/contact' as Route, label: 'Contact', icon: Mail },
   ];
 
-  const isActive = (path: string) => pathname === path;
+  const isActive = (path: string) => page === path;
 
   return (
     <nav className="fixed top-0 left-0 right-0 z-50 glass-card border-b border-border">
