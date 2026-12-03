@@ -31,3 +31,5 @@ next-env.d.ts
 
 # Reports left by review tools
 .claude/tmp
+.vercel
+.env*
