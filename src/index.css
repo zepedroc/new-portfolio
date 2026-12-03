@@ -1,7 +1,5 @@
 @import 'tailwindcss';
 
-@plugin 'tailwindcss-animate';
-
 @custom-variant dark (&:is(.dark *));
 
 @utility container {
@@ -54,8 +52,9 @@
   --animate-minimal-pulse: minimal-pulse 2s ease-in-out infinite;
   --animate-scan: scan 3s linear infinite;
 
-  --font-sans: Inter, system-ui, -apple-system, sans-serif;
-  --font-mono: JetBrains Mono, Fira Code, monospace;
+  /* Inter and JetBrains Mono, loaded in app/layout.tsx, which sets the two variables on <html>. */
+  --font-sans: var(--font-inter), system-ui, -apple-system, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), Fira Code, ui-monospace, SF Mono, Menlo, Consolas, monospace;
 
   --text-xs: 0.75rem;
   --text-xs--line-height: 1.5;
@@ -157,13 +156,6 @@
   }
 }
 
-@utility glass-card {
-  background: hsl(var(--glass-bg));
-  backdrop-filter: blur(10px) saturate(180%);
-  border: 1px solid hsl(var(--glass-border));
-  box-shadow: var(--shadow-subtle);
-}
-
 @utility minimal-glow {
   box-shadow: var(--glow-white);
 }
@@ -263,10 +255,9 @@ Pure black and white aesthetic with sophisticated typography and spacing.
 
     --radius: 0.25rem;
 
-    /* Minimalist effects */
-    --glass-bg: hsl(0 0% 0% / 0.8);
-    --glass-border: hsl(0 0% 100% / 0.1);
-    
+    /* The one accent colour: the glow of a turning page. Keep in step with sheet-renderer.ts. */
+    --turn-accent: 18 100% 58%;
+
     /* Shadows */
     --shadow-subtle: 0 2px 20px hsl(0 0% 0% / 0.9);
     --shadow-strong: 0 8px 40px hsl(0 0% 0% / 0.95);
@@ -305,7 +296,7 @@ Pure black and white aesthetic with sophisticated typography and spacing.
 
   body {
     @apply bg-background text-foreground;
-    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    font-family: var(--font-sans);
     font-feature-settings: 'cv08', 'cv05', 'cv02', 'cv03';
     background: 
       radial-gradient(circle at 25% 25%, hsl(0 0% 2%) 0%, transparent 50%),
@@ -326,6 +317,1117 @@ Pure black and white aesthetic with sophisticated typography and spacing.
   ::-webkit-scrollbar-thumb {
     background: hsl(0 0% 100% / 0.3);
     border-radius: 0;
+  }
+}
+
+/* Page turn: the route lives on a sheet, and a canvas over it draws the sheet as it turns. */
+@layer components {
+  /* A finger scrolls the page up and down; sideways it is left to the page turn. */
+  .page-sheet {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    background: hsl(var(--background));
+    touch-action: pan-y pinch-zoom;
+  }
+
+  .page-sheet > * {
+    transition: opacity 180ms ease;
+  }
+
+  /* A dragged sheet shows nothing underneath until the next page is there. */
+  .page-sheet[data-arriving='true'] > * {
+    opacity: 0;
+    transition: none;
+  }
+
+  /* A page, scrolling by itself. Two can lie on the sheet at once: see PageLayer.
+     No scrollbar: it would make the page a pixel narrower than its photograph. */
+  .page-sheet-scroll {
+    position: absolute;
+    inset: 0;
+    overflow-y: auto;
+    scrollbar-width: none;
+    touch-action: pan-y pinch-zoom;
+    overscroll-behavior-x: none;
+    /* A layer of its own, and on one of those the browser draws text in greys, as the
+       photograph has it. Left to itself, a screen scaled to 100% or 125% gets the coloured
+       fringes of subpixel text, and they go out the moment the photograph is laid. */
+    will-change: transform;
+  }
+
+  .page-sheet-scroll::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* The page a drag started from waits out of sight, and goes on living meanwhile. */
+  .page-sheet-scroll[data-hidden='true'] {
+    visibility: hidden;
+  }
+
+  .page-turn-canvas {
+    position: fixed;
+    inset: 0;
+    z-index: 90;
+    width: 100%;
+    height: 100%;
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  .page-turn-canvas[data-active='true'] {
+    visibility: visible;
+    pointer-events: auto;
+  }
+
+  /* A bottom corner of the page: a bracket to drag or press, and the name of the page it turns to. */
+  .page-corner {
+    position: fixed;
+    bottom: 0;
+    z-index: 95;
+    display: flex;
+    align-items: flex-end;
+    min-width: 96px;
+    height: 64px;
+    cursor: grab;
+    touch-action: none;
+    /* A handle, not text to select. */
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  .page-corner[data-side='forward'] {
+    right: 0;
+    justify-content: flex-end;
+    padding: 0 46px 16px 24px;
+  }
+
+  .page-corner[data-side='backward'] {
+    left: 0;
+    padding: 0 24px 16px 46px;
+  }
+
+  .page-corner-label {
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    line-height: 1;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    color: hsl(0 0% 100% / 0.4);
+    transition:
+      color 200ms ease,
+      opacity 120ms ease;
+  }
+
+  .page-corner:hover .page-corner-label {
+    color: hsl(var(--turn-accent));
+  }
+
+  /* On a touch screen the corners are in the way of the page and of the system's own gestures:
+     the menu turns the pages there. */
+  @media (hover: none), (pointer: coarse) {
+    .page-corner {
+      display: none;
+    }
+  }
+
+  .page-corner::after {
+    content: '';
+    position: absolute;
+    bottom: 16px;
+    width: 16px;
+    height: 16px;
+    border-bottom: 1px solid hsl(0 0% 100% / 0.45);
+    transition:
+      width 200ms ease,
+      height 200ms ease,
+      border-color 200ms ease,
+      opacity 120ms ease;
+  }
+
+  .page-corner[data-side='forward']::after {
+    right: 16px;
+    border-right: 1px solid hsl(0 0% 100% / 0.45);
+  }
+
+  .page-corner[data-side='backward']::after {
+    left: 16px;
+    border-left: 1px solid hsl(0 0% 100% / 0.45);
+  }
+
+  .page-corner:hover::after {
+    width: 28px;
+    height: 28px;
+    border-color: hsl(var(--turn-accent));
+  }
+
+  /* No page on that side: nothing to grab. Left alone mid-turn, when it may hold the pointer. */
+  :root:not([data-turning='true']) .page-corner[data-disabled='true'] {
+    display: none;
+  }
+
+  [data-turning='true'] .page-corner {
+    cursor: grabbing;
+  }
+
+  [data-turning='true'] .page-corner::after,
+  [data-turning='true'] .page-corner-label {
+    opacity: 0;
+  }
+}
+
+/* The running head: whose book this is, and its pages in reading order. It lies on the sheet and
+   turns with the page. Set like the corners at the bottom of the screen, and as far in as their
+   labels, so the four of them frame the page. */
+@layer components {
+  .site-nav {
+    position: fixed;
+    inset: 0 0 auto 0;
+    z-index: 50;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    height: 4rem;
+    padding-inline: 1.25rem;
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    line-height: 1rem;
+    /* A letter of JetBrains Mono is 0.6em wide: 6.6px here. The spacing brings each to a whole
+       number of pixels, 8 of them, so that every name, and the beacon beside one, starts on a
+       whole pixel. A box that starts between two is drawn a pixel off in the photograph. */
+    letter-spacing: 1.4px;
+    text-transform: uppercase;
+    white-space: nowrap;
+    /* The page between the name and the pages is still the page. */
+    pointer-events: none;
+  }
+
+  /* What scrolls up under it goes dark before it gets there. */
+  .site-nav::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto 0;
+    z-index: -1;
+    height: 6rem;
+    background: linear-gradient(to bottom, hsl(var(--background)) 45%, hsl(var(--background) / 0));
+  }
+
+  .site-nav a {
+    position: relative;
+    display: block;
+    padding-block: 0.25rem;
+    color: hsl(var(--muted-foreground));
+    pointer-events: auto;
+    transition: color 200ms ease;
+  }
+
+  /* More to press than the small print itself. */
+  .site-nav a::after {
+    content: '';
+    position: absolute;
+    inset: -0.8rem -0.6rem;
+  }
+
+  /* The initials are two letters wide: more still. */
+  .site-nav .site-nav-brand::after {
+    inset-inline: -1rem;
+  }
+
+  .site-nav a:hover {
+    color: hsl(var(--turn-accent));
+  }
+
+  .site-nav a:focus-visible {
+    outline: 1px solid hsl(var(--turn-accent));
+    outline-offset: 4px;
+  }
+
+  .site-nav .site-nav-brand,
+  .site-nav a[aria-current='page'] {
+    color: hsl(var(--foreground));
+  }
+
+  .site-nav-pages {
+    display: flex;
+    gap: 1.5rem;
+  }
+
+  /* A letter's width between the number and the name. */
+  .site-nav-number {
+    margin-right: 9px;
+    color: hsl(0 0% 100% / 0.4);
+    transition: color 200ms ease;
+  }
+
+  .site-nav a:hover .site-nav-number {
+    color: inherit;
+  }
+
+  /* The page being read, lit like the entry of the log it is. */
+  .site-nav .log-beacon {
+    position: absolute;
+    top: 50%;
+    right: calc(100% + 7px);
+    margin-top: -3px;
+  }
+
+  .site-nav-wide {
+    display: none;
+  }
+
+  /* The narrowest phones: smaller print, 7 pixels to the letter, so that the four names still fit. */
+  @media (width < 22.5rem) {
+    .site-nav {
+      font-size: 0.625rem;
+      letter-spacing: 1px;
+    }
+
+    .site-nav-pages {
+      gap: 1.25rem;
+    }
+  }
+
+  /* With room: the name in full, the pages numbered, and 9 pixels to the letter. */
+  @media (width >= 40rem) {
+    .site-nav {
+      padding-inline: 46px;
+      letter-spacing: 2.4px;
+    }
+
+    .site-nav-pages {
+      gap: 2.25rem;
+    }
+
+    .site-nav-wide {
+      display: inline;
+    }
+
+    .site-nav-narrow {
+      display: none;
+    }
+
+    .site-nav .log-beacon {
+      right: calc(100% + 10px);
+    }
+  }
+}
+
+/* The crew: a canvas wider than its box, so glyphs can be thrown out of it. */
+@layer components {
+  .crew-stage {
+    position: relative;
+  }
+
+  .crew-canvas {
+    position: absolute;
+    inset: calc(var(--crew-margin) * -1);
+    width: calc(100% + var(--crew-margin) * 2);
+    height: calc(100% + var(--crew-margin) * 2);
+    pointer-events: none;
+  }
+}
+
+/* The mission log: small print in the voice of an instrument panel. */
+@layer components {
+  .log-label {
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    line-height: 1.5;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: hsl(var(--muted-foreground));
+  }
+
+  .log-beacon {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: hsl(var(--turn-accent));
+    box-shadow: 0 0 10px hsl(var(--turn-accent) / 0.9);
+    animation: log-beacon 2.4s ease-in-out infinite;
+  }
+
+  .log-link {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    letter-spacing: 0.08em;
+    color: hsl(var(--muted-foreground));
+    border-bottom: 1px solid hsl(0 0% 100% / 0.2);
+    padding-bottom: 2px;
+    transition:
+      color 200ms ease,
+      border-color 200ms ease;
+  }
+
+  .log-link:hover {
+    color: hsl(var(--turn-accent));
+    border-color: hsl(var(--turn-accent));
+  }
+
+  /* On a narrow screen, one reading per line: its name on the left, its value on the right. */
+  .log-readout {
+    display: grid;
+    gap: 0.75rem 2.25rem;
+    padding-top: 1.25rem;
+    border-top: 1px solid hsl(0 0% 100% / 0.12);
+    font-family: var(--font-mono);
+    text-align: left;
+  }
+
+  .log-readout > div {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+
+  /* With room, the readings sit side by side, each value under its name. */
+  @media (width >= 40rem) {
+    .log-readout {
+      grid-template-columns: repeat(3, auto);
+      justify-content: center;
+    }
+
+    .log-readout > div {
+      display: block;
+    }
+  }
+
+  @media (width >= 64rem) {
+    .log-readout {
+      justify-content: start;
+    }
+  }
+
+  .log-readout dt {
+    font-size: 0.625rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: hsl(var(--muted-foreground));
+  }
+
+  .log-readout dd {
+    font-size: 0.8125rem;
+    color: hsl(var(--foreground));
+    white-space: nowrap;
+  }
+
+  @media (width >= 40rem) {
+    .log-readout dd {
+      margin-top: 0.25rem;
+    }
+  }
+
+  @keyframes log-beacon {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.25;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .log-beacon {
+      animation: none;
+    }
+  }
+}
+
+/* Chat: a console, with the conversation as a transcript. */
+@layer components {
+  .console {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+    border: 1px solid hsl(0 0% 100% / 0.16);
+    border-radius: 3px;
+    background: hsl(0 0% 0% / 0.7);
+  }
+
+  .console-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.7rem 1.1rem;
+    border-bottom: 1px solid hsl(0 0% 100% / 0.12);
+  }
+
+  .transcript {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 1.4rem 1.1rem;
+    scrollbar-width: thin;
+    scrollbar-color: hsl(0 0% 100% / 0.25) transparent;
+  }
+
+  @media (width >= 40rem) {
+    .console-bar {
+      padding-inline: 1.6rem;
+    }
+
+    .transcript {
+      padding: 1.8rem 1.6rem;
+    }
+  }
+
+  /* A line of the transcript: who spoke, then what was said, on a rule of the speaker's colour. */
+  .transcript-entry {
+    max-width: 44rem;
+    padding-left: 1rem;
+    border-left: 1px solid hsl(var(--turn-accent) / 0.7);
+  }
+
+  .transcript-entry[data-from='visitor'] {
+    border-left-color: hsl(0 0% 100% / 0.45);
+  }
+
+  .transcript-entry + .transcript-entry,
+  .transcript-entry + .transcript-action {
+    margin-top: 1.5rem;
+  }
+
+  .transcript-speaker {
+    font-family: var(--font-mono);
+    font-size: 0.625rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: hsl(var(--muted-foreground));
+  }
+
+  .transcript-text {
+    margin-top: 0.35rem;
+    font-weight: 300;
+    line-height: 1.65;
+    color: hsl(var(--foreground) / 0.92);
+    overflow-wrap: anywhere;
+  }
+
+  .transcript-entry[data-from='visitor'] .transcript-text {
+    color: hsl(var(--foreground));
+    font-weight: 400;
+  }
+
+  .transcript-text > * + * {
+    margin-top: 0.7rem;
+  }
+
+  .transcript-text ul,
+  .transcript-text ol {
+    padding-left: 1.2rem;
+  }
+
+  .transcript-text ul {
+    list-style: disc;
+  }
+
+  .transcript-text ol {
+    list-style: decimal;
+  }
+
+  .transcript-text li + li {
+    margin-top: 0.25rem;
+  }
+
+  .transcript-text strong {
+    font-weight: 500;
+    color: hsl(var(--foreground));
+  }
+
+  .transcript-text a {
+    color: hsl(var(--turn-accent));
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .transcript-text code {
+    font-family: var(--font-mono);
+    font-size: 0.85em;
+  }
+
+  /* The link the assistant leaves under a reply, or what went wrong. */
+  .transcript-action {
+    margin-top: 0.6rem;
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    letter-spacing: 0.04em;
+    color: hsl(var(--turn-accent));
+  }
+
+  .transcript-action a {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+    transition: color 200ms ease;
+  }
+
+  .transcript-action a:hover {
+    color: hsl(var(--foreground));
+  }
+
+  .transcript-action[data-kind='error'] {
+    color: hsl(var(--muted-foreground));
+  }
+
+  /* Waiting for the first word of an answer. */
+  .transcript-cursor {
+    width: 0.55rem;
+    height: 1.05rem;
+    margin-top: 0.5rem;
+    background: hsl(var(--turn-accent));
+    animation: log-beacon 1s steps(2, start) infinite;
+  }
+
+  .openers {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 1.75rem;
+  }
+
+  .openers button {
+    padding: 0.4rem 0.75rem;
+    border: 1px solid hsl(0 0% 100% / 0.18);
+    border-radius: 2px;
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    text-align: left;
+    color: hsl(var(--foreground) / 0.8);
+    cursor: pointer;
+    transition:
+      color 200ms ease,
+      border-color 200ms ease;
+  }
+
+  .openers button:hover:not(:disabled) {
+    border-color: hsl(var(--turn-accent));
+    color: hsl(var(--turn-accent));
+  }
+
+  .console-input {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.7rem 0.8rem 0.7rem 1.1rem;
+    border-top: 1px solid hsl(0 0% 100% / 0.12);
+  }
+
+  .console-prompt {
+    font-family: var(--font-mono);
+    color: hsl(var(--turn-accent));
+  }
+
+  /* 16px at least: a smaller field makes a phone's browser zoom in when it is focused. */
+  .console-input input {
+    flex: 1;
+    min-width: 0;
+    height: 2.5rem;
+    background: transparent;
+    font-size: 1rem;
+    font-weight: 300;
+    color: hsl(var(--foreground));
+    outline: none;
+  }
+
+  .console-input input::placeholder {
+    color: hsl(var(--muted-foreground));
+  }
+
+  .console-button {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    border: 1px solid hsl(0 0% 100% / 0.18);
+    border-radius: 2px;
+    color: hsl(var(--foreground) / 0.8);
+    cursor: pointer;
+    transition:
+      color 200ms ease,
+      border-color 200ms ease,
+      background 200ms ease;
+  }
+
+  .console-button:hover:not(:disabled) {
+    border-color: hsl(var(--turn-accent));
+    color: hsl(var(--turn-accent));
+  }
+
+  .console-button[data-primary]:not(:disabled) {
+    border-color: hsl(var(--foreground));
+    background: hsl(var(--foreground));
+    color: hsl(var(--background));
+  }
+
+  .console-button:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+
+  .console-button:focus-visible,
+  .openers button:focus-visible,
+  .transcript-action a:focus-visible {
+    outline: 1px solid hsl(var(--turn-accent));
+    outline-offset: 2px;
+  }
+
+  .console:focus-within {
+    border-color: hsl(0 0% 100% / 0.3);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .transcript-cursor {
+      animation: none;
+    }
+  }
+}
+
+/* Contact: a transmission to write and send, and the direct channels beside it. */
+@layer components {
+  .transmission {
+    display: grid;
+    gap: 1.75rem;
+  }
+
+  /* A field of the form: its name in small print, and a line to write on. */
+  .log-field {
+    display: grid;
+    gap: 0.5rem;
+  }
+
+  .log-field > span,
+  .log-field label {
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: hsl(var(--muted-foreground));
+  }
+
+  /* 16px at least: a smaller field makes a phone's browser zoom in when it is focused. */
+  .log-field input,
+  .log-field textarea {
+    width: 100%;
+    min-width: 0;
+    padding: 0.55rem 0;
+    border-bottom: 1px solid hsl(0 0% 100% / 0.22);
+    border-radius: 0;
+    background: transparent;
+    font-size: 1rem;
+    font-weight: 300;
+    line-height: 1.6;
+    color: hsl(var(--foreground));
+    outline: none;
+    transition: border-color 200ms ease;
+  }
+
+  .log-field textarea {
+    padding: 0.8rem 0.9rem;
+    border: 1px solid hsl(0 0% 100% / 0.22);
+    border-radius: 2px;
+    resize: vertical;
+  }
+
+  .log-field input::placeholder,
+  .log-field textarea::placeholder {
+    color: hsl(0 0% 100% / 0.32);
+  }
+
+  .log-field input:focus,
+  .log-field textarea:focus {
+    border-color: hsl(var(--turn-accent));
+  }
+
+  /* A small action beside a field's name. */
+  .log-tool {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    letter-spacing: 0.08em;
+    color: hsl(var(--turn-accent));
+    cursor: pointer;
+    transition: opacity 200ms ease;
+  }
+
+  .log-tool:disabled {
+    color: hsl(var(--muted-foreground));
+    opacity: 0.6;
+    cursor: default;
+  }
+
+  .log-tool:not(:disabled):hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .transmission-notice {
+    padding-left: 0.9rem;
+    border-left: 1px solid hsl(var(--turn-accent));
+    font-size: 0.9rem;
+    font-weight: 300;
+    color: hsl(var(--foreground) / 0.85);
+  }
+
+  .transmission-notice[data-kind='error'] {
+    border-left-color: hsl(var(--foreground));
+  }
+
+  .transmission-send {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.6rem;
+    justify-self: start;
+    padding: 0.8rem 1.4rem;
+    border-radius: 2px;
+    background: hsl(var(--foreground));
+    font-weight: 300;
+    color: hsl(var(--background));
+    cursor: pointer;
+    transition: opacity 200ms ease;
+  }
+
+  .transmission-send:hover:not(:disabled) {
+    opacity: 0.88;
+  }
+
+  .transmission-send:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
+
+  .transmission-send:focus-visible,
+  .log-tool:focus-visible {
+    outline: 1px solid hsl(var(--turn-accent));
+    outline-offset: 3px;
+  }
+
+  .transmission-sent {
+    align-self: start;
+    padding: 2rem 0 2rem 1.5rem;
+    border-left: 1px solid hsl(var(--turn-accent));
+  }
+
+  .channels {
+    margin-top: 1rem;
+    border-top: 1px solid hsl(0 0% 100% / 0.12);
+  }
+
+  .channels a {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 1rem 0;
+    border-bottom: 1px solid hsl(0 0% 100% / 0.12);
+    color: hsl(var(--foreground) / 0.85);
+    transition: color 200ms ease;
+  }
+
+  .channel-name {
+    display: block;
+    font-weight: 400;
+  }
+
+  .channel-detail {
+    display: block;
+    overflow: hidden;
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: hsl(var(--muted-foreground));
+  }
+
+  .channel-arrow {
+    margin-left: auto;
+    color: hsl(var(--muted-foreground));
+    transition:
+      color 200ms ease,
+      transform 200ms ease;
+  }
+
+  .channels a:hover,
+  .channels a:hover .channel-arrow {
+    color: hsl(var(--turn-accent));
+  }
+
+  .channels a:hover .channel-arrow {
+    transform: translate(2px, -2px);
+  }
+}
+
+/* Experience: the missions on a line of time, then one by one along a flight path. */
+@layer components {
+  :root {
+    /* How far the missions stand in from the left, and where in that margin the path runs. */
+    --flight-gutter: 2rem;
+    --flight-rail: 0.375rem;
+  }
+
+  @media (width >= 64rem) {
+    :root {
+      --flight-gutter: 4.5rem;
+      --flight-rail: 1.25rem;
+    }
+  }
+
+  /* The line of time: years along the bottom, a bar for each mission above them. */
+  .trajectory {
+    position: relative;
+    height: 5.25rem;
+    margin-top: 3.5rem;
+  }
+
+  .trajectory-track {
+    position: absolute;
+    inset: auto 0 1.5rem 0;
+    height: 1px;
+    background: hsl(0 0% 100% / 0.16);
+  }
+
+  .trajectory-year {
+    position: absolute;
+    bottom: 0;
+    padding-left: 0.3rem;
+    font-family: var(--font-mono);
+    font-size: 0.625rem;
+    line-height: 1;
+    color: hsl(var(--muted-foreground));
+  }
+
+  /* A tick on the track where the year begins. */
+  .trajectory-year::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    bottom: 1.25rem;
+    width: 1px;
+    height: 0.5rem;
+    background: hsl(0 0% 100% / 0.3);
+  }
+
+  .trajectory-leg {
+    position: absolute;
+    bottom: calc(1.5rem + 0.5rem);
+    min-width: 6px;
+    height: 1.25rem;
+    color: hsl(0 0% 100% / 0.5);
+    cursor: pointer;
+    transition: color 200ms ease;
+  }
+
+  .trajectory-leg[data-lane='1'] {
+    bottom: calc(1.5rem + 0.5rem + 1.4rem);
+  }
+
+  /* The bar itself. */
+  .trajectory-leg::after {
+    content: '';
+    position: absolute;
+    inset: auto 2px 0 0;
+    height: 3px;
+    border-radius: 1.5px;
+    background: currentColor;
+  }
+
+  .trajectory-leg:hover,
+  .trajectory-leg[data-current='true'] {
+    color: hsl(var(--turn-accent));
+  }
+
+  .trajectory-leg[data-current='true']::after {
+    box-shadow: 0 0 10px hsl(var(--turn-accent) / 0.7);
+  }
+
+  .trajectory-number {
+    position: absolute;
+    left: 0;
+    bottom: 0.5rem;
+    font-family: var(--font-mono);
+    font-size: 0.625rem;
+    line-height: 1;
+    letter-spacing: 0.08em;
+  }
+
+  /* A short leg has no room over it: its number goes to its left. */
+  .trajectory-leg[data-narrow='true'] .trajectory-number {
+    left: auto;
+    right: calc(100% + 0.3rem);
+    bottom: -0.2rem;
+  }
+
+  /* The flight path: a rail down the margin, and what has been flown of it. */
+  .flight {
+    position: relative;
+    margin-top: 4rem;
+    padding-left: var(--flight-gutter);
+  }
+
+  .flight-rail {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: var(--flight-rail);
+    width: 1px;
+    background: hsl(0 0% 100% / 0.14);
+  }
+
+  .flight-rail::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 1px;
+    height: var(--flown, 0px);
+    background: linear-gradient(to bottom, hsl(var(--turn-accent) / 0.15), hsl(var(--turn-accent)));
+  }
+
+  /* The head of the path. */
+  .flight-rail::after {
+    content: '';
+    position: absolute;
+    top: calc(var(--flown, 0px) - 3px);
+    left: -3px;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: hsl(var(--turn-accent));
+    box-shadow: 0 0 14px 2px hsl(var(--turn-accent) / 0.7);
+  }
+
+  .mission {
+    position: relative;
+    padding-bottom: 5rem;
+    /* Clear of the navigation when a leg of the trajectory brings the reader here. */
+    scroll-margin-top: 6.5rem;
+  }
+
+  .mission-origin {
+    padding-bottom: 3rem;
+  }
+
+  /* A mission's place on the path: 10px down, as NODE_DROP in MissionLog.tsx has it. */
+  .mission-node {
+    position: absolute;
+    top: 6px;
+    left: calc(var(--flight-rail) - var(--flight-gutter) - 4px);
+    width: 9px;
+    height: 9px;
+    border: 1px solid hsl(0 0% 100% / 0.45);
+    border-radius: 50%;
+    background: hsl(var(--background));
+    transition:
+      background 300ms ease,
+      border-color 300ms ease,
+      box-shadow 300ms ease;
+  }
+
+  .mission[data-passed='true'] .mission-node {
+    border-color: hsl(var(--turn-accent));
+    background: hsl(var(--turn-accent));
+    box-shadow: 0 0 10px hsl(var(--turn-accent) / 0.7);
+  }
+
+  /* Once the path is being followed, a mission waits out of sight until it is first scrolled to. */
+  .mission-body {
+    transition:
+      opacity 700ms ease,
+      transform 700ms ease;
+  }
+
+  .flight[data-live='true'] .mission:not([data-seen='true']) .mission-body {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+
+  /* A mission the visitor was sent to see is lit for a moment. */
+  .mission-title {
+    color: hsl(var(--foreground));
+    transition: color 900ms ease;
+  }
+
+  .mission[data-spotlight='true'] .mission-title {
+    color: hsl(var(--turn-accent));
+  }
+
+  .mission-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.4rem 2rem;
+  }
+
+  .mission-period {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    letter-spacing: 0.06em;
+    color: hsl(var(--muted-foreground));
+  }
+
+  .mission-via {
+    font-size: 1.125rem;
+    letter-spacing: 0;
+    color: hsl(var(--muted-foreground));
+  }
+
+  .mission-highlights {
+    display: grid;
+    gap: 0.75rem;
+    max-width: 48rem;
+    margin-top: 1.75rem;
+    padding-left: 1.25rem;
+    border-left: 1px solid hsl(0 0% 100% / 0.14);
+    font-weight: 300;
+    color: hsl(var(--foreground) / 0.85);
+  }
+
+  .mission-highlights li {
+    display: grid;
+    gap: 0.15rem;
+  }
+
+  .mission-when {
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    letter-spacing: 0.06em;
+    color: hsl(var(--muted-foreground));
+  }
+
+  .mission-stack {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin-top: 1.75rem;
+  }
+
+  .mission-stack li {
+    padding: 0.2rem 0.55rem;
+    border: 1px solid hsl(0 0% 100% / 0.16);
+    border-radius: 2px;
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    letter-spacing: 0.04em;
+    color: hsl(var(--foreground) / 0.75);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .mission-body,
+    .mission-node {
+      transition: none;
+    }
+
+    .flight[data-live='true'] .mission:not([data-seen='true']) .mission-body {
+      opacity: 1;
+      transform: none;
+    }
   }
 }
 

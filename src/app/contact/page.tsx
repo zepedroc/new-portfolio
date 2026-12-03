@@ -1,367 +1,300 @@
 'use client';
 
-import { useState } from 'react';
+import { type ChangeEvent, type FormEvent, useEffect, useState } from 'react';
 
-import { Loader2, Mail, Send, Sparkles, Wand2 } from 'lucide-react';
+import { ArrowUpRight, Loader2, Mail, Send, Sparkles, Wand2 } from 'lucide-react';
 import { FaGithub, FaLinkedin } from 'react-icons/fa';
 
-import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
+import { takeArrival, waitingArrival } from '@/lib/mission-control';
+import { useClock } from '@/lib/use-clock';
 
-import { toast } from '@/hooks/use-toast';
-import { api } from '@/lib/api';
+const CHANNELS = [
+  {
+    name: 'LinkedIn',
+    detail: 'Connect professionally',
+    url: 'https://www.linkedin.com/in/josé-pedro-mota-7395a6191/',
+    icon: FaLinkedin,
+  },
+  { name: 'GitHub', detail: 'View my code', url: 'https://github.com/zepedroc', icon: FaGithub },
+  { name: 'Email', detail: 'zepedrocm@hotmail.com', url: 'mailto:zepedrocm@hotmail.com', icon: Mail },
+];
+
+const EMPTY_FORM = { name: '', email: '', subject: '', message: '' };
+
+/** Ask one of the draft routes for a message. */
+async function requestDraft(path: string, body: Record<string, string>): Promise<string> {
+  const response = await fetch(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  if (!response.ok) throw new Error(`Draft request failed with status ${response.status}`);
+  const { draft } = (await response.json()) as { draft?: string };
+  if (!draft) throw new Error('No draft returned');
+  return draft;
+}
+
+const baseTime = () =>
+  new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Lisbon' }).format(new Date());
+
+/** What time it is where José is, so a visitor knows when to expect an answer. */
+function BaseClock() {
+  const time = useClock(baseTime, 15000);
+  return <span className="tabular-nums">{time ?? '--:--'}</span>;
+}
+
+/** The message the chat wrote for the visitor it has just sent here, if it did. */
+const draftFromChat = () => {
+  const arrival = waitingArrival();
+  return arrival?.message ? { subject: arrival.subject ?? '', message: arrival.message } : null;
+};
 
 export default function ContactPage() {
-  const [formData, setFormData] = useState({
-    name: '',
-    email: '',
-    subject: '',
-    message: '',
-  });
-
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  // Read as the page is first drawn, so that the form is never seen without it. There is nothing
+  // waiting when the page comes from the server: only a link in the chat leaves something.
+  const [drafted] = useState(draftFromChat);
+  const [form, setForm] = useState(drafted ? { ...EMPTY_FORM, ...drafted } : EMPTY_FORM);
+  const [isSending, setIsSending] = useState(false);
   const [isDrafting, setIsDrafting] = useState(false);
-  const [isImproving, setIsImproving] = useState(false);
-  const [improveComment, setImproveComment] = useState('');
-  const [hasDraft, setHasDraft] = useState(false);
+  const [isRevising, setIsRevising] = useState(false);
+  const [revision, setRevision] = useState('');
+  const [hasDraft, setHasDraft] = useState(drafted !== null);
+  /** Who the last message was from, once it has gone. */
+  const [sent, setSent] = useState<{ name: string; email: string } | null>(null);
+  const [notice, setNotice] = useState<{ kind: 'info' | 'error'; text: string } | null>(
+    drafted && { kind: 'info', text: 'Drafted by mission control. Add your name and email, change what you like, and send.' },
+  );
 
   const formspreeFormId = process.env.NEXT_PUBLIC_FORMSPREE_FORM_ID;
   const FORMSPREE_ENDPOINT = formspreeFormId ? `https://formspree.io/f/${formspreeFormId}` : undefined;
 
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-    const { name, value } = e.target;
-    setFormData((prev) => ({ ...prev, [name]: value }));
+  // What was waiting is in the form now. Take it away, so that it is not there the next time.
+  useEffect(() => {
+    takeArrival();
+  }, []);
+
+  const handleChange = (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+    const { name, value } = event.target;
+    setForm((current) => ({ ...current, [name]: value }));
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSubmit = async (event: FormEvent) => {
+    event.preventDefault();
 
     if (!FORMSPREE_ENDPOINT) {
-      toast({
-        title: 'Configuration error',
-        description: 'Missing NEXT_PUBLIC_FORMSPREE_FORM_ID. Please configure your Formspree form ID.',
-        variant: 'destructive',
+      setNotice({
+        kind: 'error',
+        text: 'This form is not connected yet (NEXT_PUBLIC_FORMSPREE_FORM_ID is missing). Please use one of the direct channels.',
       });
       return;
     }
 
-    setIsSubmitting(true);
+    setIsSending(true);
+    setNotice(null);
     try {
       const response = await fetch(FORMSPREE_ENDPOINT, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'application/json',
-        },
-        body: JSON.stringify({
-          name: formData.name,
-          email: formData.email,
-          subject: formData.subject,
-          message: formData.message,
-          _replyto: formData.email,
-        }),
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ ...form, _replyto: form.email }),
       });
+      if (!response.ok) throw new Error('Failed to send message');
 
-      if (response.ok) {
-        toast({
-          title: 'Message Sent! 🚀',
-          description: "Thanks for reaching out! I'll get back to you soon.",
-        });
-        setFormData({ name: '', email: '', subject: '', message: '' });
-        setHasDraft(false);
-      } else {
-        throw new Error('Failed to send message');
-      }
+      setSent({ name: form.name, email: form.email });
+      setForm(EMPTY_FORM);
+      setHasDraft(false);
+      setRevision('');
     } catch (error) {
       console.error('Error sending message:', error);
-      toast({
-        title: 'Something went wrong',
-        description: 'Your message could not be sent. Please try again later.',
-        variant: 'destructive',
-      });
+      setNotice({ kind: 'error', text: 'Your message could not be sent. Please try again in a moment.' });
     } finally {
-      setIsSubmitting(false);
+      setIsSending(false);
     }
   };
 
-  const isDraftEnabled = Boolean(formData.name && formData.email && formData.subject);
-  const isImproveEnabled = Boolean(hasDraft && formData.message && improveComment);
+  const canDraft = Boolean(form.name && form.email && form.subject);
+  const canRevise = Boolean(hasDraft && form.message && revision);
 
-  const handleCreateDraft = async () => {
-    if (!isDraftEnabled || isDrafting) return;
+  const handleDraft = async () => {
+    if (!canDraft || isDrafting) return;
     setIsDrafting(true);
+    setNotice(null);
     try {
-      const result = await api.post<{ draft: string }, { name: string; email: string; subject: string }>(
-        'api/contact/draft',
-        {
-          name: formData.name,
-          email: formData.email,
-          subject: formData.subject,
-        },
-      );
-
-      const draftMessage = (result as { draft?: string }).draft || '';
-      if (draftMessage) {
-        setFormData((prev) => ({
-          ...prev,
-          message: draftMessage,
-        }));
-        setHasDraft(true);
-        toast({ title: 'Draft created', description: 'Draft message inserted into the form.' });
-      } else {
-        toast({ title: 'No draft returned', description: 'The server did not return a draft.', variant: 'destructive' });
-      }
+      // The email stays here: the model has no use for it.
+      const draft = await requestDraft('/api/contact/draft', { name: form.name, subject: form.subject });
+      setForm((current) => ({ ...current, message: draft }));
+      setHasDraft(true);
     } catch (error) {
       console.error('Error creating draft:', error);
-      toast({ title: 'Draft failed', description: 'Could not create a draft. Please try again.', variant: 'destructive' });
+      setNotice({ kind: 'error', text: 'A draft could not be written just now. Please try again.' });
     } finally {
       setIsDrafting(false);
     }
   };
 
-  const handleImproveDraft = async () => {
-    if (!isImproveEnabled || isImproving) return;
-    setIsImproving(true);
+  const handleRevise = async () => {
+    if (!canRevise || isRevising) return;
+    setIsRevising(true);
+    setNotice(null);
     try {
-      const result = await api.post<{ draft: string }, { draft: string; comment: string }>('api/contact/draft/improve', {
-        draft: formData.message,
-        comment: improveComment,
-      });
-
-      const improved = (result as { draft?: string }).draft || '';
-      if (improved) {
-        setFormData((prev) => ({ ...prev, message: improved }));
-        setImproveComment('');
-        toast({ title: 'Draft improved', description: 'Your draft has been refined.' });
-      } else {
-        toast({
-          title: 'No improvement returned',
-          description: 'The server did not return a draft.',
-          variant: 'destructive',
-        });
-      }
+      const draft = await requestDraft('/api/contact/draft/improve', { draft: form.message, comment: revision });
+      setForm((current) => ({ ...current, message: draft }));
+      setRevision('');
     } catch (error) {
       console.error('Error improving draft:', error);
-      toast({
-        title: 'Improve failed',
-        description: 'Could not improve the draft. Please try again.',
-        variant: 'destructive',
-      });
+      setNotice({ kind: 'error', text: 'The draft could not be revised just now. Please try again.' });
     } finally {
-      setIsImproving(false);
+      setIsRevising(false);
     }
   };
 
-  const socialLinks = [
-    {
-      name: 'LinkedIn',
-      url: 'https://www.linkedin.com/in/josé-pedro-mota-7395a6191/',
-      icon: FaLinkedin,
-      color: 'text-primary hover:text-primary/80',
-      description: 'Connect professionally',
-    },
-    {
-      name: 'GitHub',
-      url: 'https://github.com/zepedroc',
-      icon: FaGithub,
-      color: 'text-primary hover:text-primary/80',
-      description: 'View my code',
-    },
-    {
-      name: 'Email',
-      url: 'mailto:zepedrocm@hotmail.com',
-      icon: Mail,
-      color: 'text-primary hover:text-primary/80',
-      description: 'Send direct email',
-    },
-  ];
-
   return (
-    <div className="min-h-screen pt-16">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-20">
-        {/* Header */}
-        <div className="text-center mb-16 animate-fade-in-up">
-          <h1 className="text-5xl font-bold text-gradient mb-6">Let's Connect</h1>
-          <p className="text-xl text-muted-foreground">Ready to discuss your next project or just want to say hello?</p>
-        </div>
+    <div className="min-h-screen pt-16 grid-pattern">
+      <div className="max-w-5xl mx-auto px-6 lg:px-8 pt-16 pb-28 lg:pt-24">
+        <header className="animate-fade-in-up">
+          <p className="log-label flex items-center gap-3">
+            <span className="log-beacon" aria-hidden="true" />
+            Mission log · Entry 04
+          </p>
+          <h1 className="text-6xl sm:text-7xl font-thin tracking-tighter text-foreground mt-6">Contact</h1>
+          <p className="text-xl text-muted-foreground font-light mt-4">Send a transmission. It reaches José directly.</p>
+        </header>
 
-        <div className="grid lg:grid-cols-2 gap-12">
-          {/* Contact Form */}
-          <Card className="glass-card p-8 animate-fade-in-up">
-            <div className="mb-8">
-              <h2 className="text-2xl font-bold text-foreground mb-2">Send a Message</h2>
-              <p className="text-muted-foreground">Fill out the form below and I'll get back to you as soon as possible.</p>
-            </div>
-
-            <form onSubmit={handleSubmit} className="space-y-6">
-              <div className="grid md:grid-cols-2 gap-6">
-                <div className="space-y-2">
-                  <Label htmlFor="name" className="text-foreground">
-                    Name
-                  </Label>
-                  <Input
-                    id="name"
-                    name="name"
-                    value={formData.name}
-                    onChange={handleInputChange}
-                    required
-                    className="bg-background/50 border-border/50 focus:border-primary"
-                    placeholder="Your name"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="email" className="text-foreground">
-                    Email
-                  </Label>
-                  <Input
-                    id="email"
+        <div className="grid lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-x-16 gap-y-14 mt-14 animate-fade-in-up">
+          {sent ? (
+            <section className="transmission-sent" role="status">
+              <p className="log-label flex items-center gap-3">
+                <span className="log-beacon" aria-hidden="true" />
+                Transmission sent
+              </p>
+              <p className="text-3xl font-thin tracking-tight text-foreground mt-5">Thank you, {sent.name}.</p>
+              <p className="text-lg text-muted-foreground font-light mt-3">
+                José will reply to <span className="text-foreground">{sent.email}</span>.
+              </p>
+              <button type="button" className="log-link mt-8" onClick={() => setSent(null)}>
+                Send another
+              </button>
+            </section>
+          ) : (
+            <form onSubmit={handleSubmit} className="transmission">
+              <div className="grid sm:grid-cols-2 gap-x-8 gap-y-7">
+                <label className="log-field">
+                  <span>From</span>
+                  <input name="name" value={form.name} onChange={handleChange} required placeholder="Your name" autoComplete="name" />
+                </label>
+                <label className="log-field">
+                  <span>Reply to</span>
+                  <input
                     name="email"
                     type="email"
-                    value={formData.email}
-                    onChange={handleInputChange}
+                    value={form.email}
+                    onChange={handleChange}
                     required
-                    className="bg-background/50 border-border/50 focus:border-primary"
                     placeholder="your.email@example.com"
+                    autoComplete="email"
                   />
-                </div>
+                </label>
               </div>
 
-              <div className="space-y-2">
-                <Label htmlFor="subject" className="text-foreground">
-                  Subject
-                </Label>
-                <Input
-                  id="subject"
-                  name="subject"
-                  value={formData.subject}
-                  onChange={handleInputChange}
-                  required
-                  className="bg-background/50 border-border/50 focus:border-primary"
-                  placeholder="What's this about?"
-                />
-              </div>
+              <label className="log-field">
+                <span>Subject</span>
+                <input name="subject" value={form.subject} onChange={handleChange} required placeholder="What is this about?" />
+              </label>
 
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <Label htmlFor="message" className="text-foreground">
-                    Message
-                  </Label>
-                  <span
-                    className="inline-block"
-                    title={!isDraftEnabled ? 'Fill name, email, and subject to create a draft' : 'Create a draft message'}
+              <div className="log-field">
+                <div className="flex items-baseline justify-between gap-4">
+                  <label htmlFor="message">Message</label>
+                  <button
+                    type="button"
+                    className="log-tool"
+                    onClick={handleDraft}
+                    disabled={!canDraft || isDrafting}
+                    title={canDraft ? 'Write a first draft from the subject' : 'Fill in name, email and subject first'}
                   >
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="icon"
-                      className="h-9 w-9"
-                      onClick={handleCreateDraft}
-                      disabled={!isDraftEnabled || isDrafting}
-                      aria-label="Create draft"
-                    >
-                      {isDrafting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
-                    </Button>
-                  </span>
+                    {isDrafting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
+                    Draft with AI
+                  </button>
                 </div>
-                <Textarea
+                <textarea
                   id="message"
                   name="message"
-                  value={formData.message}
-                  onChange={handleInputChange}
+                  value={form.message}
+                  onChange={handleChange}
                   required
-                  rows={6}
-                  className="bg-background/50 border-border/50 focus:border-primary resize-none"
-                  placeholder="Tell me about your project or just say hi!"
+                  rows={7}
+                  placeholder="Tell me about your project, or just say hi."
                 />
-                {hasDraft && formData.message && (
-                  <div className="flex items-center gap-2">
-                    <Input
-                      id="improve-comment"
-                      name="improve-comment"
-                      value={improveComment}
-                      onChange={(e) => setImproveComment(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
-                          e.preventDefault();
-                          e.stopPropagation();
-                          if (isImproveEnabled && !isImproving) {
-                            handleImproveDraft();
-                          }
-                        }
+              </div>
+
+              {hasDraft && form.message && (
+                <div className="log-field">
+                  <label htmlFor="revision">Revise the draft</label>
+                  <div className="flex items-end gap-3">
+                    <input
+                      id="revision"
+                      value={revision}
+                      onChange={(event) => setRevision(event.target.value)}
+                      onKeyDown={(event) => {
+                        // Enter here revises the draft; it must not send the message.
+                        if (event.key !== 'Enter') return;
+                        event.preventDefault();
+                        void handleRevise();
                       }}
-                      placeholder="Let me know how to improve the draft (tone, length, details...)"
-                      className="bg-background/50 border-border/50 focus:border-primary"
+                      placeholder="Shorter, warmer, more detail…"
                     />
-                    <span
-                      className="inline-block"
-                      title={
-                        !formData.message
-                          ? 'Create or paste a draft message first'
-                          : !improveComment
-                            ? 'Add a comment describing the changes you want'
-                            : 'Improve the current draft'
-                      }
+                    <button
+                      type="button"
+                      className="console-button"
+                      onClick={handleRevise}
+                      disabled={!canRevise || isRevising}
+                      aria-label="Revise the draft"
+                      title="Revise the draft"
                     >
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        size="icon"
-                        className="h-9 w-9"
-                        onClick={handleImproveDraft}
-                        disabled={!isImproveEnabled || isImproving}
-                        aria-label="Improve draft"
-                      >
-                        {isImproving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Wand2 className="h-4 w-4" />}
-                      </Button>
-                    </span>
+                      {isRevising ? <Loader2 className="w-4 h-4 animate-spin" /> : <Wand2 className="w-4 h-4" />}
+                    </button>
                   </div>
-                )}
-              </div>
+                </div>
+              )}
 
-              <Button type="submit" className="w-full bg-primary hover:bg-primary/90 neon-glow" disabled={isSubmitting}>
-                {isSubmitting ? (
-                  <div className="flex items-center">
-                    <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
-                    Sending...
-                  </div>
-                ) : (
-                  <div className="flex items-center">
-                    <Send className="w-4 h-4 mr-2" />
-                    Send Message
-                  </div>
-                )}
-              </Button>
+              {notice && (
+                <p className="transmission-notice" data-kind={notice.kind} role={notice.kind === 'error' ? 'alert' : 'status'}>
+                  {notice.text}
+                </p>
+              )}
+
+              <button type="submit" className="transmission-send" disabled={isSending}>
+                {isSending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+                {isSending ? 'Transmitting' : 'Send transmission'}
+              </button>
             </form>
-          </Card>
+          )}
 
-          {/* Social Links */}
-          <div className="space-y-8 animate-slide-in-right">
-            <Card className="glass-card p-8">
-              <h2 className="text-2xl font-bold text-foreground mb-6">Connect on Social</h2>
-              <div className="space-y-4">
-                {socialLinks.map((link, index) => (
-                  <a
-                    key={index}
-                    href={link.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center space-x-4 p-4 rounded-lg bg-background/30 hover:bg-background/50 transition-all duration-200 group"
-                  >
-                    <link.icon className={`w-6 h-6 ${link.color} transition-colors`} />
-                    <div>
-                      <h3 className="font-semibold text-foreground group-hover:text-primary transition-colors">
-                        {link.name}
-                      </h3>
-                      <p className="text-sm text-muted-foreground">{link.description}</p>
-                    </div>
-                  </a>
+          <aside className="space-y-12">
+            <section>
+              <h2 className="log-label">Direct channels</h2>
+              <ul className="channels">
+                {CHANNELS.map((channel) => (
+                  <li key={channel.name}>
+                    <a href={channel.url} target="_blank" rel="noopener noreferrer">
+                      <channel.icon className="w-5 h-5 flex-none" aria-hidden="true" />
+                      <span className="min-w-0">
+                        <span className="channel-name">{channel.name}</span>
+                        <span className="channel-detail">{channel.detail}</span>
+                      </span>
+                      <ArrowUpRight className="channel-arrow w-4 h-4 flex-none" aria-hidden="true" />
+                    </a>
+                  </li>
                 ))}
-              </div>
-            </Card>
-          </div>
+              </ul>
+            </section>
+
+            <section>
+              <h2 className="log-label">Local time at base</h2>
+              <p className="font-mono text-2xl text-foreground mt-4">
+                <BaseClock />
+              </p>
+              <p className="log-label mt-1">Vila Real, PT</p>
+            </section>
+          </aside>
         </div>
       </div>
     </div>

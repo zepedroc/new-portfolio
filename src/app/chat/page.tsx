@@ -1,167 +1,214 @@
 'use client';
 
-import React from 'react';
+import { type ComponentProps, type FormEvent, Fragment, useEffect, useRef, useState } from 'react';
 
-import { Bot, RotateCcw, Send, User } from 'lucide-react';
+import { type UIMessage, getToolName, isToolUIPart } from 'ai';
+import { ArrowUp, RotateCcw } from 'lucide-react';
+import type { Route } from 'next';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 
 import { useChat } from '@ai-sdk/react';
 
-import { Avatar, AvatarFallback } from '@/components/ui/avatar';
-import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
+import { currentSession, newSession } from '@/components/chat/session';
+import { TurnLink } from '@/components/page-turn/TurnLink';
 
-const getMessageText = (msg: unknown): string => {
-  const m = msg as { content?: unknown; parts?: Array<{ type?: string; text?: string }>; text?: string };
-  if (typeof m?.text === 'string') return m.text;
-  if (typeof m?.content === 'string') return m.content;
-  if (Array.isArray(m?.parts)) {
-    const textPart = m.parts.find((p) => p?.type === 'text' && typeof p.text === 'string');
-    if (textPart?.text) return textPart.text;
-  }
-  return '';
-};
+import { leaveForArrival, offeredLink, spokenLine } from '@/lib/mission-control';
+
+/** Things to ask, offered while nothing has been asked yet. */
+const OPENERS = [
+  'What is José working on now?',
+  'Show me his time at Emergn',
+  'What is his stack?',
+  "I'd like to get in touch with him",
+];
+
+/** Links in an answer: one to a page of this site turns to it, any other opens beside it. */
+function AnswerLink({ href = '', children }: ComponentProps<'a'>) {
+  if (href.startsWith('/')) return <TurnLink href={href as Route}>{children}</TurnLink>;
+  return (
+    <a href={href} target="_blank" rel="noopener noreferrer">
+      {children}
+    </a>
+  );
+}
+
+function Entry({ message }: { message: UIMessage }) {
+  const fromVisitor = message.role === 'user';
+  const spoke = message.parts.some((part) => part.type === 'text' && part.text.trim());
+  return (
+    <div className="transcript-entry" data-from={fromVisitor ? 'visitor' : 'control'}>
+      <p className="transcript-speaker">{fromVisitor ? 'You' : 'Mission control'}</p>
+      {message.parts.map((part, index) => {
+        if (part.type === 'text') {
+          return (
+            <div key={index} className="transcript-text">
+              <Markdown remarkPlugins={[remarkGfm]} components={{ a: AnswerLink }}>
+                {part.text}
+              </Markdown>
+            </div>
+          );
+        }
+        if (isToolUIPart(part)) {
+          // The link only appears once the whole call has arrived, after the line it carries.
+          const arrived = part.state !== 'input-streaming';
+          const link = arrived ? offeredLink(getToolName(part), part.input) : null;
+          // That line is the reply, unless the assistant wrote one itself.
+          const line = spoke ? null : spokenLine(part.input);
+          return (
+            <Fragment key={index}>
+              {line && (
+                <div className="transcript-text">
+                  <p>{line}</p>
+                </div>
+              )}
+              {link && (
+                <p className="transcript-action">
+                  <TurnLink href={link.href} onTurn={() => leaveForArrival(link.arrival)}>
+                    → {link.label}
+                  </TurnLink>
+                </p>
+              )}
+            </Fragment>
+          );
+        }
+        return null;
+      })}
+    </div>
+  );
+}
 
 export default function ChatPage() {
-  const [chatId, setChatId] = React.useState<string>(() =>
-    typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`,
-  );
-  const chat = useChat({
-    id: chatId,
-    onError: (err) => {
-      console.error('Chat error:', err);
-    },
-  });
-  const { messages, status } = chat;
-  const [input, setInput] = React.useState('');
-  const inputRef = React.useRef<HTMLInputElement>(null);
-  const messagesEndRef = React.useRef<HTMLDivElement>(null);
-  const previousMessageCountRef = React.useRef<number>(0);
+  const [session, setSession] = useState(currentSession);
+  const { messages, status, sendMessage } = useChat({ chat: session });
 
-  const isLoading = status === 'submitted' || status === 'streaming';
-  const visibleMessages = React.useMemo(() => messages.filter((m) => m.role !== 'system'), [messages]);
+  const [input, setInput] = useState('');
+  const inputRef = useRef<HTMLInputElement>(null);
+  const transcriptRef = useRef<HTMLDivElement>(null);
 
-  React.useEffect(() => {
-    if (!messagesEndRef.current) return;
-    const behavior: ScrollBehavior = previousMessageCountRef.current === 0 ? 'auto' : 'smooth';
-    messagesEndRef.current.scrollIntoView({ behavior, block: 'end' });
-    previousMessageCountRef.current = visibleMessages.length;
-  }, [messages, visibleMessages.length]);
+  const waiting = status === 'submitted';
+  const busy = waiting || status === 'streaming';
+  const conversation = messages.filter((message) => message.role !== 'system');
 
-  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    if (!input.trim() || isLoading) return;
-    chat.sendMessage({ text: input });
+  // Ready to type on arrival, but only with a keyboard at hand: on a touch screen, focusing the
+  // field would bring the on-screen keyboard up over the page before anything was asked.
+  useEffect(() => {
+    if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+      inputRef.current?.focus({ preventScroll: true });
+    }
+  }, []);
+
+  // Keep the latest line in view. The transcript is scrolled by itself, never the page around it.
+  useEffect(() => {
+    const transcript = transcriptRef.current;
+    if (transcript) transcript.scrollTop = transcript.scrollHeight;
+  }, [messages, status]);
+
+  const ask = (text: string) => {
+    if (!text.trim() || busy) return;
+    void sendMessage({ text });
     setInput('');
+  };
+
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    ask(input);
   };
 
   const handleReset = () => {
-    setChatId(
-      typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`,
-    );
+    setSession(newSession());
     setInput('');
+    inputRef.current?.focus({ preventScroll: true });
   };
 
   return (
-    <div className="min-h-screen pt-16">
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 min-h-[calc(100vh-4rem)] flex flex-col justify-center py-4">
-        {/* Header */}
-        <div className="text-center mb-8 animate-fade-in-up">
-          <h1 className="text-5xl font-bold text-gradient mb-6">Chat with José's assistant</h1>
-        </div>
+    <div className="grid-pattern pt-16">
+      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 h-[calc(100dvh-4rem)] flex flex-col pt-8 pb-6 lg:pt-14 lg:pb-20">
+        <header className="animate-fade-in-up">
+          <p className="log-label flex items-center gap-3">
+            <span className="log-beacon" aria-hidden="true" />
+            Mission log · Entry 03
+          </p>
+          <h1 className="text-4xl sm:text-6xl font-thin tracking-tighter text-foreground mt-4 sm:mt-6">Mission control</h1>
+          <p className="text-base sm:text-xl text-muted-foreground font-light mt-2 sm:mt-4">
+            Ask José&apos;s assistant about him. It can also take you around this log.
+          </p>
+        </header>
 
-        {/* Chat Interface */}
-        <Card
-          className="glass-card h-[480px] md:h-[500px] lg:h-[520px] xl:h-[580px] flex flex-col border border-white/90 rounded-t-lg"
-          style={{ border: '1px solid' }}
-        >
-          {/* Messages Area */}
-          <div className="flex-1 p-5 overflow-y-auto space-y-3">
-            {/* Persistent welcome bubble at the top */}
-            <div className="flex items-start space-x-3 animate-fade-in-up">
-              <Avatar className="bg-accent">
-                <AvatarFallback>
-                  <Bot className="w-4 h-4" />
-                </AvatarFallback>
-              </Avatar>
-              <div className="flex flex-col max-w-[70%] items-start">
-                <div className="px-4 py-3 rounded-lg bg-secondary text-secondary-foreground">
-                  <Markdown remarkPlugins={[remarkGfm]}>
-                    Hello, this is José's assistant! What can I help you with today?
-                  </Markdown>
-                </div>
+        <section className="console mt-6 sm:mt-10" aria-label="Conversation">
+          <div className="console-bar">
+            <span className="log-label">Channel 01</span>
+            {/* Not shown: what the channel is doing, said to a screen reader as it changes. */}
+            <span className="sr-only" data-state={status} aria-live="polite">
+              {waiting ? 'Sending' : status === 'streaming' ? 'Receiving' : status === 'error' ? 'Signal lost' : ''}
+            </span>
+          </div>
+
+          <div ref={transcriptRef} className="transcript">
+            <div className="transcript-entry" data-from="control">
+              <p className="transcript-speaker">Mission control</p>
+              <div className="transcript-text">
+                <p>Hello, this is José&apos;s assistant. What would you like to know?</p>
               </div>
             </div>
 
-            {/* Conversation messages */}
-            {visibleMessages.map((message) => (
-              <div
-                key={message.id}
-                className={`flex items-start space-x-3 animate-fade-in-up ${message.role === 'user' ? 'flex-row-reverse space-x-reverse' : ''}`}
-              >
-                <Avatar className={`${message.role === 'user' ? 'bg-primary' : 'bg-accent'}`}>
-                  <AvatarFallback>
-                    {message.role === 'user' ? <User className="w-4 h-4" /> : <Bot className="w-4 h-4" />}
-                  </AvatarFallback>
-                </Avatar>
-                <div className={`flex flex-col max-w-[70%] ${message.role === 'user' ? 'items-end' : 'items-start'}`}>
-                  <div
-                    className={`px-4 py-3 rounded-lg ${
-                      message.role === 'user'
-                        ? 'bg-primary text-primary-foreground'
-                        : 'bg-secondary text-secondary-foreground'
-                    }`}
-                  >
-                    <Markdown remarkPlugins={[remarkGfm]}>{getMessageText(message)}</Markdown>
-                  </div>
-                </div>
-              </div>
+            {conversation.map((message) => (
+              <Entry key={message.id} message={message} />
             ))}
-            <div ref={messagesEndRef} />
+
+            {waiting && (
+              <div className="transcript-entry" data-from="control">
+                <p className="transcript-speaker">Mission control</p>
+                <p className="transcript-cursor" aria-label="Thinking" />
+              </div>
+            )}
+
+            {status === 'error' && (
+              <p className="transcript-action" data-kind="error" role="alert">
+                The signal was lost before an answer came back. Try again in a moment.
+              </p>
+            )}
+
+            {conversation.length === 0 && (
+              <ul className="openers" aria-label="Things to ask">
+                {OPENERS.map((opener) => (
+                  <li key={opener}>
+                    <button type="button" onClick={() => ask(opener)} disabled={busy}>
+                      {opener}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
 
-          {/* Input Area */}
-          <div
-            className="border-t border-white p-5"
-            onClick={(e) => {
-              const target = e.target as HTMLElement;
-              if (target.closest('button')) return;
-              inputRef.current?.focus();
-            }}
-          >
-            <form onSubmit={handleSubmit} className="flex space-x-3">
-              <Input
-                ref={inputRef}
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                placeholder="Type your message..."
-                className="flex-1 bg-background/50 border-border/50 focus:outline-hidden focus:ring-0 focus-visible:outline-hidden focus-visible:ring-0 focus-visible:ring-offset-0"
-                autoFocus
-              />
-              <Button
-                type="submit"
-                disabled={isLoading || !input.trim()}
-                className="bg-primary hover:bg-primary/90 neon-glow"
-                aria-label="Send"
-              >
-                <Send className="w-4 h-4" />
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="icon"
-                onClick={handleReset}
-                className="border-white/60 text-white"
-                aria-label="Start new chat"
-                title="Start new chat"
-              >
-                <RotateCcw className="w-4 h-4" />
-              </Button>
-            </form>
-          </div>
-        </Card>
+          <form onSubmit={handleSubmit} className="console-input">
+            <span className="console-prompt" aria-hidden="true">
+              ›
+            </span>
+            <input
+              ref={inputRef}
+              value={input}
+              onChange={(event) => setInput(event.target.value)}
+              placeholder="Ask mission control"
+              aria-label="Your message"
+              autoComplete="off"
+              enterKeyHint="send"
+            />
+            <button type="submit" className="console-button" data-primary disabled={busy || !input.trim()} aria-label="Send">
+              <ArrowUp className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              className="console-button"
+              onClick={handleReset}
+              aria-label="Start a new conversation"
+              title="Start a new conversation"
+            >
+              <RotateCcw className="w-4 h-4" />
+            </button>
+          </form>
+        </section>
       </div>
     </div>
   );
