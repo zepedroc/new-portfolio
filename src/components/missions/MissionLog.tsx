@@ -4,8 +4,12 @@ import { useEffect, useRef, useState } from 'react';
 
 import { MISSIONS, type Mission, durationLabel, monthLabel, monthNumber } from '@/data/missions';
 import { afterTheTurn, takeArrival } from '@/lib/mission-control';
+import { useClock } from '@/lib/use-clock';
 
-const idOf = (mission: Mission) => `mission-${String(mission.number).padStart(2, '0')}`;
+/** This month, as 'YYYY-MM'. */
+const thisMonth = () => new Date().toISOString().slice(0, 7);
+
+const idOf =(mission: Mission) => `mission-${String(mission.number).padStart(2, '0')}`;
 const numberOf = (mission: Mission) => String(mission.number).padStart(2, '0');
 
 /** A leg of the trajectory this narrow, in percent, has its number beside it and not above. */
@@ -80,14 +84,10 @@ function Trajectory({ now, current }: { now: string; current: string | null }) {
  * @param today This month as the server knew it ('YYYY-MM'), until the browser says better.
  */
 export function MissionLog({ today }: { today: string }) {
-  const [now, setNow] = useState(today);
+  const now = useClock(thisMonth) ?? today;
   const [current, setCurrent] = useState<string | null>(null);
   const flightRef = useRef<HTMLDivElement>(null);
   const railRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    setNow(new Date().toISOString().slice(0, 7));
-  }, []);
 
   // Sent here by the chat to see one mission: once the page has turned, bring it into view.
   useEffect(() => {

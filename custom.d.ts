@@ -1,27 +1,3 @@
-// Minimal type shim for the Vercel AI SDK React hook in a Vite app
-import type * as React from 'react';
-
-declare module 'ai/react' {
-  export type ChatRole = 'system' | 'user' | 'assistant' | 'tool';
-
-  export interface ChatMessage {
-    id: string;
-    role: ChatRole;
-    content: string;
-  }
-
-  export interface UseChatOptions {
-    api?: string;
-    initialMessages?: Array<Partial<ChatMessage> & { role: ChatRole; content: string }>;
-  }
-
-  export interface UseChatReturn {
-    messages: ChatMessage[];
-    input: string;
-    handleInputChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => void;
-    handleSubmit: (event: React.FormEvent<HTMLFormElement>) => void;
-    isLoading: boolean;
-  }
-
-  export function useChat(options?: UseChatOptions): UseChatReturn;
-}
+// A stylesheet is imported for what it does to the page and exports nothing. TypeScript 6 checks
+// that such an import leads somewhere, and Next only describes the `*.module.css` kind.
+declare module '*.css';

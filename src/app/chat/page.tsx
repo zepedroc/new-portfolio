@@ -2,7 +2,7 @@
 
 import { type ComponentProps, type FormEvent, Fragment, useEffect, useRef, useState } from 'react';
 
-import { type UIMessage, getToolOrDynamicToolName, isToolOrDynamicToolUIPart } from 'ai';
+import { type UIMessage, getToolName, isToolUIPart } from 'ai';
 import { ArrowUp, RotateCcw } from 'lucide-react';
 import type { Route } from 'next';
 import Markdown from 'react-markdown';
@@ -49,10 +49,10 @@ function Entry({ message }: { message: UIMessage }) {
             </div>
           );
         }
-        if (isToolOrDynamicToolUIPart(part)) {
+        if (isToolUIPart(part)) {
           // The link only appears once the whole call has arrived, after the line it carries.
           const arrived = part.state !== 'input-streaming';
-          const link = arrived ? offeredLink(getToolOrDynamicToolName(part), part.input) : null;
+          const link = arrived ? offeredLink(getToolName(part), part.input) : null;
           // That line is the reply, unless the assistant wrote one itself.
           const line = spoke ? null : spokenLine(part.input);
           return (

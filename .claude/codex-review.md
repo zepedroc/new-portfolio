@@ -7,13 +7,17 @@ secções «Revisores» e «Checks» dizem à skill o que correr.
 
 Portfólio pessoal de José Mota, público e sem contas de utilizador.
 
-- **Stack:** Next.js 15 (App Router), React 19, TypeScript, Tailwind CSS v4, gerido com bun.
-  Deploy na Vercel. Não há base de dados, autenticação nem backend próprio.
+- **Stack:** Next.js 16 (App Router, Turbopack), React 19 com o React Compiler ligado
+  (`reactCompiler` no `next.config.js`), TypeScript 6, Tailwind CSS v4, gerido com bun
+  (`bun.lockb` é o único lockfile). Deploy na Vercel. Não há base de dados, autenticação nem
+  backend próprio.
 - **Páginas:** Home, Experience, Chat e Contact. A passagem entre elas é uma página a virar
   (`src/components/page-turn/`), que fotografa a página atual para um canvas WebGL e se apoia em
   dois contextos internos do router do Next.
-- **AI:** AI SDK 5 (`ai`, `@ai-sdk/react`) através do Vercel AI Gateway. O modelo e o modelo de
-  reserva estão em `src/lib/ai.ts`; são modelos gratuitos, com poucos pedidos por minuto.
+- **AI:** AI SDK 7 (`ai`, `@ai-sdk/react`; pede Node.js 22 ou mais recente) através do Vercel AI
+  Gateway. O modelo e o modelo de reserva estão em `src/lib/ai.ts`; são modelos gratuitos, com
+  poucos pedidos por minuto. O `zod` está nas dependências porque o SDK o pede; o código do site
+  não o importa.
   - `/api/chat`: `streamText` com duas ferramentas (`link_to_page`, `draft_message`) que não correm
     no servidor: o browser mostra um link por baixo da resposta e nada abre até o visitante o seguir.
   - `/api/contact/draft` e `/api/contact/draft/improve`: `generateText` para o rascunho da mensagem
@@ -32,6 +36,13 @@ Portfólio pessoal de José Mota, público e sem contas de utilizador.
 - A formatação com o Prettier não é verificada e os ficheiros existentes divergem dela. Não reportar
   formatação.
 - As dependências têm versões exatas no `package.json`.
+- O ESLint corre as regras recomendadas do `eslint-plugin-react-hooks`, que incluem as do React
+  Compiler. Um componente que as quebre deixa de ser otimizado pelo compilador: é um achado.
+- O compilador memoriza por si. `useMemo`, `useCallback` e `React.memo` novos só se justificam
+  quando a identidade do valor importa fora do render (uma dependência de um efeito, por exemplo).
+- O que depende do relógio do visitante lê-se com `useClock` (`src/lib/use-clock.ts`), não com
+  `setState` dentro de um efeito.
+- O `AGENTS.md` na raiz é escrito pelo `next dev`, não pelo autor.
 
 ## Revisores
 
@@ -48,8 +59,9 @@ Correr por esta ordem, um de cada vez:
 1. `bun run lint` — termina com um aviso conhecido em `src/app/layout.tsx`
    (`react-refresh/only-export-components`); qualquer outro resultado é novo.
 2. `bunx tsc --noEmit`
-3. `bun run build` — `next build` e `next dev`/`next start` partilham a pasta `.next`: parar
-   primeiro qualquer servidor local e voltar a arrancá-lo depois.
+3. `bun run knip` — termina sem achados; qualquer achado é novo.
+4. `bun run build` — `next build` e `next start` partilham a pasta `.next`: parar primeiro o
+   servidor de produção local e voltar a arrancá-lo depois. O `next dev` usa `.next/dev` e pode
+   ficar a correr. A build já não corre o lint, por isso o passo 1 é o único que o faz.
 
-Não há suite de testes nem formatadores para correr. `bun run knip` não é um check: termina com
-erro por achados antigos.
+Não há suite de testes nem formatadores para correr.

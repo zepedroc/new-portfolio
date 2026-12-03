@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useClock } from '@/lib/use-clock';
 
 /** The first day of the first job: February 2018. */
 const LIFT_OFF = Date.UTC(2018, 1, 1);
@@ -10,14 +10,7 @@ const yearsInFlight = () => ((Date.now() - LIFT_OFF) / MILLISECONDS_IN_A_YEAR).t
 
 /** Years since the first job, counting as you watch. */
 export function MissionClock() {
-  // Unknown until the page is in the browser: the server's clock would be the wrong one.
-  const [years, setYears] = useState<string | null>(null);
-
-  useEffect(() => {
-    setYears(yearsInFlight());
-    const timer = window.setInterval(() => setYears(yearsInFlight()), 90);
-    return () => window.clearInterval(timer);
-  }, []);
+  const years = useClock(yearsInFlight, 90);
 
   return (
     <span className="tabular-nums" aria-label="Years of experience">

@@ -1,4 +1,4 @@
-import { convertToModelMessages, jsonSchema, streamText, tool } from 'ai';
+import { convertToModelMessages, createUIMessageStreamResponse, jsonSchema, streamText, toUIMessageStream, tool } from 'ai';
 
 import { MISSIONS } from '@/data/missions';
 import { aboutJose } from '@/lib/about-jose';
@@ -84,15 +84,15 @@ What you are here for:
 
 export async function POST(req: Request): Promise<Response> {
   const { messages } = await req.json();
-  const modelMessages = convertToModelMessages(messages ?? []);
+  const modelMessages = await convertToModelMessages(messages ?? []);
 
   const result = streamText({
     model: MODEL,
     providerOptions: MODEL_OPTIONS,
-    system: `${VOICE}\n\n${aboutJose(new Date())}${SITE_GUIDE}`,
+    instructions: `${VOICE}\n\n${aboutJose(new Date())}${SITE_GUIDE}`,
     messages: modelMessages,
     tools,
   });
 
-  return result.toUIMessageStreamResponse();
+  return createUIMessageStreamResponse({ stream: toUIMessageStream({ stream: result.stream }) });
 }

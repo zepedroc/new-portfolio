@@ -5,7 +5,8 @@ import { type ChangeEvent, type FormEvent, useEffect, useState } from 'react';
 import { ArrowUpRight, Loader2, Mail, Send, Sparkles, Wand2 } from 'lucide-react';
 import { FaGithub, FaLinkedin } from 'react-icons/fa';
 
-import { takeArrival } from '@/lib/mission-control';
+import { takeArrival, waitingArrival } from '@/lib/mission-control';
+import { useClock } from '@/lib/use-clock';
 
 const CHANNELS = [
   {
@@ -38,39 +39,38 @@ const baseTime = () =>
 
 /** What time it is where José is, so a visitor knows when to expect an answer. */
 function BaseClock() {
-  // Unknown until the page is in the browser: the server's clock would be the wrong one.
-  const [time, setTime] = useState<string | null>(null);
-
-  useEffect(() => {
-    setTime(baseTime());
-    const timer = window.setInterval(() => setTime(baseTime()), 15000);
-    return () => window.clearInterval(timer);
-  }, []);
-
+  const time = useClock(baseTime, 15000);
   return <span className="tabular-nums">{time ?? '--:--'}</span>;
 }
 
+/** The message the chat wrote for the visitor it has just sent here, if it did. */
+const draftFromChat = () => {
+  const arrival = waitingArrival();
+  return arrival?.message ? { subject: arrival.subject ?? '', message: arrival.message } : null;
+};
+
 export default function ContactPage() {
-  const [form, setForm] = useState(EMPTY_FORM);
+  // Read as the page is first drawn, so that the form is never seen without it. There is nothing
+  // waiting when the page comes from the server: only a link in the chat leaves something.
+  const [drafted] = useState(draftFromChat);
+  const [form, setForm] = useState(drafted ? { ...EMPTY_FORM, ...drafted } : EMPTY_FORM);
   const [isSending, setIsSending] = useState(false);
   const [isDrafting, setIsDrafting] = useState(false);
   const [isRevising, setIsRevising] = useState(false);
   const [revision, setRevision] = useState('');
-  const [hasDraft, setHasDraft] = useState(false);
+  const [hasDraft, setHasDraft] = useState(drafted !== null);
   /** Who the last message was from, once it has gone. */
   const [sent, setSent] = useState<{ name: string; email: string } | null>(null);
-  const [notice, setNotice] = useState<{ kind: 'info' | 'error'; text: string } | null>(null);
+  const [notice, setNotice] = useState<{ kind: 'info' | 'error'; text: string } | null>(
+    drafted && { kind: 'info', text: 'Drafted by mission control. Add your name and email, change what you like, and send.' },
+  );
 
   const formspreeFormId = process.env.NEXT_PUBLIC_FORMSPREE_FORM_ID;
   const FORMSPREE_ENDPOINT = formspreeFormId ? `https://formspree.io/f/${formspreeFormId}` : undefined;
 
-  // Sent here by the chat with a message already written: put it in the form.
+  // What was waiting is in the form now. Take it away, so that it is not there the next time.
   useEffect(() => {
-    const arrival = takeArrival();
-    if (!arrival?.message) return;
-    setForm((current) => ({ ...current, subject: arrival.subject ?? current.subject, message: arrival.message ?? '' }));
-    setHasDraft(true);
-    setNotice({ kind: 'info', text: 'Drafted by mission control. Add your name and email, change what you like, and send.' });
+    takeArrival();
   }, []);
 
   const handleChange = (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {

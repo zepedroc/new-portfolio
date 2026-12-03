@@ -89,6 +89,9 @@ export const leaveForArrival = (arrival: Arrival): void => {
   waiting = arrival;
 };
 
+/** What is waiting, left where it is. Reading it changes nothing, so a page may do so as it is drawn. */
+export const waitingArrival = (): Arrival | null => waiting;
+
 export const takeArrival = (): Arrival | null => {
   const arrival = waiting;
   waiting = null;

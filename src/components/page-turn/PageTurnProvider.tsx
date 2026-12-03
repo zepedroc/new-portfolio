@@ -4,6 +4,7 @@ import {
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
+  type RefObject,
   startTransition,
   useCallback,
   useEffect,
@@ -75,6 +76,49 @@ declare global {
       snapshotMs: () => number;
     };
   }
+}
+
+interface PageCornerProps {
+  /** The page this corner turns to, when there is one that way. */
+  page: { href: string; name: string } | undefined;
+  side: TurnSide;
+  controllerRef: RefObject<TurnController | null>;
+}
+
+/**
+ * A bottom corner of the sheet. It names the page it turns to, and can be dragged or pressed. It
+ * is for a mouse: the menu and the keyboard reach the same pages, so it is hidden from touch
+ * screens and screen readers.
+ */
+function PageCorner({ page, side, controllerRef }: PageCornerProps) {
+  const endDrag = () => void controllerRef.current?.endDrag();
+  return (
+    <div
+      className="page-corner"
+      data-side={side}
+      data-disabled={page ? undefined : 'true'}
+      aria-hidden
+      // A press here must not start a selection. Safari would select the labels as the corner is
+      // dragged and, the next time, drag that selection as text to drop somewhere: the pointer is
+      // then never said to be let go, and the sheet stays in the air.
+      onMouseDown={(event: ReactMouseEvent<HTMLDivElement>) => event.preventDefault()}
+      onPointerDown={(event: ReactPointerEvent<HTMLDivElement>) => {
+        const controller = controllerRef.current;
+        if (!page || !controller || controller.busy || event.button !== 0 || prefersReducedMotion()) return;
+        event.currentTarget.setPointerCapture(event.pointerId);
+        void controller.beginDrag(page.href, side, { x: event.clientX, y: event.clientY });
+      }}
+      onPointerMove={(event: ReactPointerEvent<HTMLDivElement>) => {
+        if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
+        controllerRef.current?.moveDrag({ x: event.clientX, y: event.clientY });
+      }}
+      onPointerUp={endDrag}
+      onPointerCancel={endDrag}
+      onLostPointerCapture={endDrag}
+    >
+      <span className="page-corner-label">{page?.name}</span>
+    </div>
+  );
 }
 
 interface PageTurnProviderProps {
@@ -285,35 +329,6 @@ export function PageTurnProvider({ header, children }: PageTurnProviderProps) {
     if (swipe.side) void controllerRef.current?.endDrag();
   };
 
-  // A corner names the page it turns to, and can be dragged or pressed. It is for a mouse: the
-  // menu and the keyboard reach the same pages, so it is hidden from touch screens and screen readers.
-  // Both corners stay mounted whatever the page: the route changes in the middle of a drag,
-  // and a corner that unmounted then would take the pointer, and the end of the drag, with it.
-  const cornerProps = (page: { href: string; name: string } | undefined, side: TurnSide) => ({
-    className: 'page-corner',
-    'data-side': side,
-    'data-disabled': page ? undefined : 'true',
-    'aria-hidden': true,
-    children: <span className="page-corner-label">{page?.name}</span>,
-    // A press here must not start a selection. Safari would select the labels as the corner is
-    // dragged and, the next time, drag that selection as text to drop somewhere: the pointer is
-    // then never said to be let go, and the sheet stays in the air.
-    onMouseDown: (event: ReactMouseEvent<HTMLDivElement>) => event.preventDefault(),
-    onPointerDown: (event: ReactPointerEvent<HTMLDivElement>) => {
-      const controller = controllerRef.current;
-      if (!page || !controller || controller.busy || event.button !== 0 || prefersReducedMotion()) return;
-      event.currentTarget.setPointerCapture(event.pointerId);
-      void controller.beginDrag(page.href, side, { x: event.clientX, y: event.clientY });
-    },
-    onPointerMove: (event: ReactPointerEvent<HTMLDivElement>) => {
-      if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
-      controllerRef.current?.moveDrag({ x: event.clientX, y: event.clientY });
-    },
-    onPointerUp: () => void controllerRef.current?.endDrag(),
-    onPointerCancel: () => void controllerRef.current?.endDrag(),
-    onLostPointerCapture: () => void controllerRef.current?.endDrag(),
-  });
-
   // On a touch screen a finger drawn sideways across the page turns it: to the left for the next
   // page, to the right for the one before. The sheet's corner goes where the finger would have
   // pulled it, only further, so a short swipe is enough.
@@ -389,8 +404,10 @@ export function PageTurnProvider({ header, children }: PageTurnProviderProps) {
 
       <canvas ref={canvasRef} className="page-turn-canvas" aria-hidden="true" />
 
-      <div {...cornerProps(nextPage, 'forward')} />
-      <div {...cornerProps(previousPage, 'backward')} />
+      {/* Both corners stay mounted whatever the page: the route changes in the middle of a drag,
+          and a corner that unmounted then would take the pointer, and the end of the drag, with it. */}
+      <PageCorner page={nextPage} side="forward" controllerRef={controllerRef} />
+      <PageCorner page={previousPage} side="backward" controllerRef={controllerRef} />
     </PageTurnContext.Provider>
   );
 }
