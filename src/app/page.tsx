@@ -5,6 +5,11 @@ import { MissionClock } from '@/components/home/MissionClock';
 import { TurnLink } from '@/components/page-turn/TurnLink';
 import { Button } from '@/components/ui/button';
 
+import { yearsInFlight } from '@/lib/years-in-flight';
+
+/** The page is made once, when the site is built: the clock shows this until the browser's takes over. */
+const YEARS_WHEN_MADE = yearsInFlight(Date.now());
+
 export default function HomePage() {
   return (
     <div className="min-h-screen pt-16 grid-pattern">
@@ -15,7 +20,7 @@ export default function HomePage() {
               <Crew className="h-[40vh] min-h-[260px] lg:h-[min(72vh,720px)]" />
             </div>
 
-            <div className="relative z-10 space-y-10 animate-fade-in-up text-center lg:text-left mx-auto lg:mx-0">
+            <div className="relative z-10 space-y-10 motion-safe:animate-fade-in-up text-center lg:text-left mx-auto lg:mx-0">
               <div className="space-y-6">
                 <p className="log-label flex items-center gap-3 justify-center lg:justify-start">
                   <span className="log-beacon" aria-hidden="true" />
@@ -35,14 +40,14 @@ export default function HomePage() {
               </p>
 
               <div className="flex gap-6 items-center lg:justify-start justify-center isolate">
-                <TurnLink href={'/experience' as Route}>
-                  <Button
-                    className="bg-primary text-primary-foreground hover:bg-primary/90 font-light px-4 py-3 group"
-                    style={{ borderRadius: '2px' }}
-                  >
-                    View Work
-                  </Button>
-                </TurnLink>
+                {/* The link itself is the button: one control, and one stop for the Tab key. */}
+                <Button
+                  asChild
+                  className="bg-primary text-primary-foreground hover:bg-primary/90 font-light px-4 py-3 group"
+                  style={{ borderRadius: '2px' }}
+                >
+                  <TurnLink href={'/experience' as Route}>View Work</TurnLink>
+                </Button>
                 <TurnLink href={'/chat' as Route} className="log-link">
                   Ask the AI about me
                 </TurnLink>
@@ -52,7 +57,7 @@ export default function HomePage() {
                 <div>
                   <dt>Building software for</dt>
                   <dd>
-                    <MissionClock />
+                    <MissionClock initial={YEARS_WHEN_MADE} />
                   </dd>
                 </div>
                 <div>

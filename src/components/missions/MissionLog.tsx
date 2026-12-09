@@ -2,12 +2,12 @@
 
 import { useEffect, useRef, useState } from 'react';
 
-import { MISSIONS, type Mission, durationLabel, monthLabel, monthNumber } from '@/data/missions';
+import { MISSIONS, type Mission, durationLabel, monthAt, monthLabel, monthNumber } from '@/data/missions';
 import { afterTheTurn, takeArrival } from '@/lib/mission-control';
 import { useClock } from '@/lib/use-clock';
 
 /** This month, as 'YYYY-MM'. */
-const thisMonth = () => new Date().toISOString().slice(0, 7);
+const thisMonth = () => monthAt(new Date());
 
 const idOf =(mission: Mission) => `mission-${String(mission.number).padStart(2, '0')}`;
 const numberOf = (mission: Mission) => String(mission.number).padStart(2, '0');
@@ -33,16 +33,18 @@ function Trajectory({ now, current }: { now: string; current: string | null }) {
   const span = to - from;
   const percent = (month: number) => ((month - from) / span) * 100;
 
-  // A mission that begins while another is under way flies above it.
-  const lanes: number[] = [];
-  const legs = chronological.map((mission) => {
+  // The missions fly on one line. A mission flown during another (as Celfinet was, through
+  // Helppier) is laid over that one's leg instead of above it.
+  const spans = chronological.map((mission) => {
     const start = monthNumber(mission.start);
-    const end = mission.end ? monthNumber(mission.end) : to;
-    let lane = lanes.findIndex((busyUntil) => busyUntil <= start);
-    if (lane === -1) lane = lanes.length;
-    lanes[lane] = end;
-    return { mission, lane, left: percent(start), width: Math.max(percent(Math.max(end, start + 1)) - percent(start), 0) };
+    return { mission, start, end: mission.end ? monthNumber(mission.end) : to };
   });
+  const legs = spans.map(({ mission, start, end }) => ({
+    mission,
+    inside: spans.some((other) => other.mission !== mission && other.start < start && end <= other.end),
+    left: percent(start),
+    width: Math.max(percent(Math.max(end, start + 1)) - percent(start), 0),
+  }));
 
   const years: number[] = [];
   for (let year = from / 12; year * 12 < to; year++) years.push(year);
@@ -55,13 +57,14 @@ function Trajectory({ now, current }: { now: string; current: string | null }) {
           {year}
         </span>
       ))}
-      {legs.map(({ mission, lane, left, width }) => (
+      {legs.map(({ mission, inside, left, width }) => (
         <button
           key={mission.number}
           type="button"
           className="trajectory-leg"
-          data-lane={lane}
-          data-narrow={width < NARROW_LEG ? 'true' : undefined}
+          data-inside={inside ? 'true' : undefined}
+          // Beside a leg laid over another, its number would sit on that one's bar.
+          data-narrow={width < NARROW_LEG && !inside ? 'true' : undefined}
           data-current={current === idOf(mission) ? 'true' : undefined}
           data-active={mission.end ? undefined : 'true'}
           style={{ left: `${left}%`, width: `${width}%` }}

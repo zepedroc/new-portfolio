@@ -161,6 +161,11 @@ export const monthNumber = (month: Month): number => {
   return year * 12 + (monthOfYear - 1);
 };
 
+const BASE_MONTH = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Lisbon', year: 'numeric', month: '2-digit' });
+
+/** The month it is at `date` where José is, as 'YYYY-MM'. The log counts months by his calendar. */
+export const monthAt = (date: Date): Month => BASE_MONTH.format(date);
+
 /** 'Jun 2022' */
 export const monthLabel = (month: Month): string => {
   const [year = 0, monthOfYear = 1] = month.split('-').map(Number);

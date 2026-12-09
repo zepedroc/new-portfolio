@@ -1,4 +1,4 @@
-import { MISSIONS, type Mission, durationLabel, monthLabel, monthNumber } from '@/data/missions';
+import { MISSIONS, type Mission, durationLabel, monthAt, monthLabel, monthNumber } from '@/data/missions';
 
 /**
  * What the chat assistant is told about José. His jobs are read from the mission log and the
@@ -25,7 +25,7 @@ const missionBrief = (mission: Mission, today: string): string =>
 
 /** @param now The moment of the question: the years and the durations are counted up to it. */
 export function aboutJose(now: Date): string {
-  const today = now.toISOString().slice(0, 7);
+  const today = monthAt(now);
   const years = LIFT_OFF ? Math.floor((monthNumber(today) - monthNumber(LIFT_OFF)) / 12) : 0;
 
   return `About José Mota (today is ${monthLabel(today)}):

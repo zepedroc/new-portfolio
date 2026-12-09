@@ -15,6 +15,9 @@ export const CONTROL_PAGES = {
 
 type ControlPage = keyof typeof CONTROL_PAGES;
 
+/** The longest question the chat takes, in characters: its field stops there, and the server checks it. */
+export const CHAT_QUESTION_MAX_LENGTH = 2000;
+
 export const LINK_TO_PAGE = 'link_to_page';
 export const DRAFT_MESSAGE = 'draft_message';
 

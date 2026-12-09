@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 export default function NotFound() {
   return (
     <div className="min-h-screen flex items-center justify-center pt-16">
-      <div className="text-center space-y-8 animate-fade-in-up">
+      <div className="text-center space-y-8 motion-safe:animate-fade-in-up">
         <div className="space-y-4">
           <h1 className="text-8xl font-bold text-gradient">404</h1>
           <h2 className="text-2xl font-bold text-foreground">Page Not Found</h2>

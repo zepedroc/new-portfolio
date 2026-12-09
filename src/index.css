@@ -360,6 +360,12 @@ Pure black and white aesthetic with sophisticated typography and spacing.
     display: none;
   }
 
+  /* A page's title takes the focus when the page is arrived at, for the keyboard and screen
+     readers to go on from. It is not a control: no ring around it. */
+  [data-arrival-focus]:focus {
+    outline: none;
+  }
+
   /* The page a drag started from waits out of sight, and goes on living meanwhile. */
   .page-sheet-scroll[data-hidden='true'] {
     visibility: hidden;
@@ -1223,10 +1229,6 @@ Pure black and white aesthetic with sophisticated typography and spacing.
     transition: color 200ms ease;
   }
 
-  .trajectory-leg[data-lane='1'] {
-    bottom: calc(1.5rem + 0.5rem + 1.4rem);
-  }
-
   /* The bar itself. */
   .trajectory-leg::after {
     content: '';
@@ -1237,6 +1239,16 @@ Pure black and white aesthetic with sophisticated typography and spacing.
     background: currentColor;
   }
 
+  /* A leg laid over another's: brighter, and cut out of it by a gap at either end. */
+  .trajectory-leg[data-inside='true'] {
+    z-index: 1;
+    color: hsl(0 0% 100% / 0.8);
+  }
+
+  .trajectory-leg[data-inside='true']::after {
+    box-shadow: 0 0 0 2px hsl(var(--background));
+  }
+
   .trajectory-leg:hover,
   .trajectory-leg[data-current='true'] {
     color: hsl(var(--turn-accent));
@@ -1244,6 +1256,12 @@ Pure black and white aesthetic with sophisticated typography and spacing.
 
   .trajectory-leg[data-current='true']::after {
     box-shadow: 0 0 10px hsl(var(--turn-accent) / 0.7);
+  }
+
+  .trajectory-leg[data-inside='true'][data-current='true']::after {
+    box-shadow:
+      0 0 0 2px hsl(var(--background)),
+      0 0 10px hsl(var(--turn-accent) / 0.7);
   }
 
   .trajectory-number {
