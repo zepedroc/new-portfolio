@@ -6,6 +6,8 @@ import Navigation from '@/components/Navigation';
 import { ServiceHatch } from '@/components/hatch/ServiceHatch';
 import { PageTurnProvider } from '@/components/page-turn/PageTurnProvider';
 
+import { SITE_URL } from '@/lib/site-url';
+
 import '@/index.css';
 
 // Both are fetched when the site is built and served from it. Each is one variable file, which
@@ -24,9 +26,12 @@ const DESCRIPTION =
   'José Mota, software developer in Vila Real, Portugal: his missions so far, an assistant to ask about his work, and a way to reach him.';
 
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: { template: '%s · José Mota', default: 'José Mota' },
   description: DESCRIPTION,
+  // The picture a shared link shows is `opengraph-image.png`, beside this file.
   openGraph: { type: 'website', siteName: 'José Mota', title: 'José Mota', description: DESCRIPTION },
+  twitter: { card: 'summary_large_image', title: 'José Mota', description: DESCRIPTION },
   icons: {
     icon: [{ url: '/favicon.svg', type: 'image/svg+xml' }],
     // The favicon drawn at 180 pixels, square: iOS takes no SVG for the home screen, and rounds

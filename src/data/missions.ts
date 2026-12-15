@@ -27,36 +27,36 @@ export const MISSIONS: readonly Mission[] = [
   {
     number: 5,
     company: 'Emergn',
-    role: 'JavaScript Developer',
+    role: 'Senior JavaScript Developer',
     location: 'Remote',
     start: '2022-06',
     end: null,
     summary:
-      'Led a team of engineers in the development and successful launch of cutting-edge learning platforms. Oversaw complete implementation processes, ensuring scalability, performance, and exceptional user experience.',
+      'Five projects in one company: from frontend components for SAP Fiori, to leading the team that built Praxis, to fullstack work on a health insurance platform.',
     highlights: [
       {
         when: 'Apr 2026 – Present',
-        text: 'Fullstack development of GIS 2.0 for Saúde+, a health insurance management platform',
+        text: "GIS 2.0 for Saúde+: fullstack across a health insurance management platform, Laravel on the server and React on the client. A bit of everything: beneficiaries and their eligibility, policies, treatment guides, providers' invoices, and the tests around them",
         stack: ['Laravel', 'PHP', 'React.js', 'TypeScript', 'Vite', 'TanStack Query', 'Tailwind CSS', 'Vitest', 'Pest', 'AWS'],
       },
       {
         when: 'Jul 2025 – Apr 2026',
-        text: 'Contributed to Pulse development - internal web platform for employee management processes',
+        text: "Pulse: Emergn's internal platform for employee management, in Next.js and NestJS",
         stack: ['Next.js', 'NestJS', 'SQL', 'Cursor', 'SQL Server Management Studio'],
       },
       {
         when: 'Jan 2024 – Jul 2025',
-        text: 'Led team development of Praxis by Emergn learning platform for product managers',
+        text: "Praxis: led the team that built and launched Emergn's learning platform for product managers",
         stack: ['Next.js', 'NestJS', 'MongoDB', 'Playwright', 'Cursor', 'Figma', 'GraphQL', 'DatoCMS', 'React.js'],
       },
       {
         when: 'Jan 2023 – Dec 2023',
-        text: 'Developed analytics dashboard and chatbot for Emergn Learning Platform',
+        text: 'Emergn Learning Platform: built its analytics dashboard and a chatbot on LlamaIndex',
         stack: ['Next.js', 'NestJS', 'Cypress', 'Git', 'DatoCMS', 'TypeScript', 'SASS', 'MongoDB', 'LlamaIndex', 'Figma'],
       },
       {
         when: 'Jun 2022 – Jan 2023',
-        text: 'Enhanced Fiori Elements by developing new frontend components for Fiori Apps',
+        text: 'SAP Fiori Elements: new frontend components for Fiori apps, in SAPUI5 and TypeScript',
         stack: ['JavaScript', 'TypeScript', 'XML', 'SAPUI5', 'Git', 'Jest'],
       },
     ],
@@ -93,13 +93,9 @@ export const MISSIONS: readonly Mission[] = [
     role: 'Software Developer',
     location: 'Remote',
     start: '2022-05',
-    end: '2022-06',
-    summary: 'Developed the frontend for União Zoófila website using Contentful as headless CMS.',
-    highlights: [
-      { text: 'Built frontend for União Zoófila website' },
-      { text: 'Integrated Contentful CMS for dynamic content management' },
-      { text: 'Developed independent components for reuse across multiple websites' },
-    ],
+    end: '2022-05',
+    summary: 'Built the frontend of the União Zoófila website in Next.js, with its content managed in Contentful.',
+    highlights: [{ text: 'Wrote its components to be reused on other websites' }],
     stack: ['JavaScript', 'React.js', 'TypeScript', 'Next.js', 'Contentful', 'CSS3', 'HTML5'],
   },
   {
@@ -111,12 +107,8 @@ export const MISSIONS: readonly Mission[] = [
     start: '2020-11',
     end: '2021-12',
     summary:
-      'Transformed legacy internal sites into modern ReactJS applications by developing new components using SharePoint Framework for migration to SharePoint.',
-    highlights: [
-      { text: 'Successfully migrated internal sites to SharePoint Framework' },
-      { text: 'Developed modern ReactJS components replacing legacy systems' },
-      { text: 'Improved user experience with contemporary web technologies' },
-    ],
+      "Moved Natixis's internal sites off legacy pages and onto SharePoint, rebuilding them as React components on the SharePoint Framework.",
+    highlights: [],
     stack: ['JavaScript', 'React.js', 'TypeScript', 'SASS', 'SharePoint', 'CSS3', 'HTML5'],
   },
   {
@@ -128,12 +120,8 @@ export const MISSIONS: readonly Mission[] = [
     start: '2019-08',
     end: '2019-11',
     summary:
-      'Re-structured GeoMap Platform UI to work with Redux as state manager. Created new components using MaterialUI for improved user interface.',
-    highlights: [
-      { text: 'Refactored entire UI structure to implement Redux state management' },
-      { text: 'Created new components using MaterialUI design system' },
-      { text: 'Enhanced geospatial data visualization with OpenLayers integration' },
-    ],
+      "Restructured the UI of Celfinet's GeoMap platform around Redux, and built new Material-UI components over its OpenLayers maps.",
+    highlights: [],
     stack: ['JavaScript', 'React.js', 'Redux', 'SASS', 'OpenLayers', 'HTML5', 'Material-UI'],
   },
   {
@@ -144,11 +132,8 @@ export const MISSIONS: readonly Mission[] = [
     start: '2018-02',
     end: '2020-11',
     summary:
-      'Developed a step-by-step tutorial widget for client websites, enhancing existing features and building new screens. Created complete backend logic for the tutorial system.',
-    highlights: [
-      { text: 'Built complete tutorial widget system for client integration' },
-      { text: 'Created intuitive UI/UX for tutorial creation and management' },
-    ],
+      "Worked on Helppier's product: a widget that walks a website's visitors through step-by-step tutorials, and the screens its clients use to create and manage them. React and Redux on the client, Meteor and MongoDB behind it.",
+    highlights: [],
     stack: ['JavaScript', 'React.js', 'Redux', 'Node.js', 'MongoDB', 'MeteorJS', 'SASS', 'HTML5', 'Figma'],
   },
 ];
@@ -171,6 +156,10 @@ export const monthLabel = (month: Month): string => {
   const [year = 0, monthOfYear = 1] = month.split('-').map(Number);
   return `${MONTH_NAMES[monthOfYear - 1] ?? ''} ${year}`;
 };
+
+/** 'Jun 2022 → Now', or the one month alone when a mission began and ended in it. */
+export const periodLabel = (start: Month, end: Month | null, to = '→'): string =>
+  end === start ? monthLabel(start) : `${monthLabel(start)} ${to} ${end ? monthLabel(end) : 'Now'}`;
 
 /** How long a mission has lasted, counting its first and last months whole: '2y 10m'. */
 export const durationLabel = (start: Month, end: Month): string => {

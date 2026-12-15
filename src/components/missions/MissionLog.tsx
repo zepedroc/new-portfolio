@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 
-import { MISSIONS, type Mission, durationLabel, monthAt, monthLabel, monthNumber } from '@/data/missions';
+import { MISSIONS, type Mission, durationLabel, monthAt, monthLabel, monthNumber, periodLabel } from '@/data/missions';
 import { afterTheTurn, takeArrival } from '@/lib/mission-control';
 import { useClock } from '@/lib/use-clock';
 
@@ -68,7 +68,7 @@ function Trajectory({ now, current }: { now: string; current: string | null }) {
           data-current={current === idOf(mission) ? 'true' : undefined}
           data-active={mission.end ? undefined : 'true'}
           style={{ left: `${left}%`, width: `${width}%` }}
-          title={`${mission.company} · ${monthLabel(mission.start)} → ${mission.end ? monthLabel(mission.end) : 'Now'}`}
+          title={`${mission.company} · ${periodLabel(mission.start, mission.end)}`}
           aria-label={`Go to mission ${mission.number}, ${mission.company}`}
           onClick={() => document.getElementById(idOf(mission))?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
         >
@@ -178,7 +178,7 @@ export function MissionLog({ today }: { today: string }) {
                   {!mission.end && <span className="text-foreground">· Active</span>}
                 </p>
                 <p className="mission-period">
-                  {monthLabel(mission.start)} → {mission.end ? monthLabel(mission.end) : 'Now'}
+                  {periodLabel(mission.start, mission.end)}
                   <span className="text-foreground"> · {durationLabel(mission.start, mission.end ?? now)}</span>
                 </p>
               </header>
@@ -193,14 +193,17 @@ export function MissionLog({ today }: { today: string }) {
 
               <p className="text-foreground/85 font-light leading-relaxed mt-6 max-w-3xl">{mission.summary}</p>
 
-              <ul className="mission-highlights">
-                {mission.highlights.map((highlight) => (
-                  <li key={highlight.text}>
-                    {highlight.when && <span className="mission-when">{highlight.when}</span>}
-                    <span>{highlight.text}</span>
-                  </li>
-                ))}
-              </ul>
+              {/* A mission its summary says all of has none. */}
+              {mission.highlights.length > 0 && (
+                <ul className="mission-highlights">
+                  {mission.highlights.map((highlight) => (
+                    <li key={highlight.text}>
+                      {highlight.when && <span className="mission-when">{highlight.when}</span>}
+                      <span>{highlight.text}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
 
               <ul className="mission-stack" aria-label="Technologies">
                 {mission.stack.map((technology) => (

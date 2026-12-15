@@ -176,10 +176,10 @@ export default function ContactPage() {
         <header className="motion-safe:animate-fade-in-up">
           <p className="log-label flex items-center gap-3">
             <span className="log-beacon" aria-hidden="true" />
-            Mission log · Entry 04
+            Mission log · Entry 05
           </p>
           <h1 className="text-6xl sm:text-7xl font-thin tracking-tighter text-foreground mt-6">Contact</h1>
-          <p className="text-xl text-muted-foreground font-light mt-4">Send a transmission. It reaches José directly.</p>
+          <p className="text-xl text-muted-foreground font-light mt-4">Send a transmission. It reaches me directly.</p>
         </header>
 
         <div className="grid lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-x-16 gap-y-14 mt-14 motion-safe:animate-fade-in-up">
@@ -191,7 +191,7 @@ export default function ContactPage() {
               </p>
               <p className="text-3xl font-thin tracking-tight text-foreground mt-5">Thank you, {sent.name}.</p>
               <p className="text-lg text-muted-foreground font-light mt-3">
-                José will reply to <span className="text-foreground">{sent.email}</span>.
+                I will reply to <span className="text-foreground">{sent.email}</span>.
               </p>
               <button type="button" className="log-link mt-8" onClick={() => setSent(null)}>
                 Send another

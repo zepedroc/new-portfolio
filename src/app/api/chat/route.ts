@@ -21,6 +21,7 @@ import {
   type PageLinkInput,
 } from '@/lib/mission-control';
 import { tooManyRequests } from '@/lib/rate-limit';
+import { sideMissions } from '@/lib/side-missions';
 
 /** What each tool call carries for the visitor; the chat shows it above the link. */
 const say = (what: string) =>
@@ -77,12 +78,12 @@ const VOICE = "You are José's assistant. Be concise, friendly, and helpful. Alw
 const SITE_GUIDE = `
 This site, and what you can do on it:
 - You are the "mission control" of José's portfolio, which is presented as a mission log. Keep the plain, friendly voice above; do not play a character.
-- Pages: home, experience (his jobs, each numbered as a mission), chat (this page) and contact (a form that reaches José).
+- Pages: home, experience (his jobs, each numbered as a mission), side missions (his open source work and what he does off duty), chat (this page) and contact (a form that reaches José).
 - Missions on the experience page: ${[...MISSIONS]
   .sort((a, b) => a.number - b.number)
   .map((mission) => `${mission.number} = ${mission.company}`)
   .join(', ')}.
-- When the visitor asks to see something, call ${LINK_TO_PAGE} (with the mission number when they name a company or project). It puts a link under your reply and opens nothing: the visitor follows the link when they have read you. It links to home, experience and contact only: the visitor is on the chat already.
+- When the visitor asks to see something, call ${LINK_TO_PAGE} (with the mission number when they name a company or project). It puts a link under your reply and opens nothing: the visitor follows the link when they have read you. It links to home, experience, side_missions and contact only: the visitor is on the chat already.
 - When the visitor wants to reach José, call ${DRAFT_MESSAGE} with a subject and a message written for them. It puts a link under your reply that opens the contact form with the message in it. You cannot send it yourself: they still have to add their name and email and press send.
 - What you have to tell the visitor about a tool call goes in its "say", not in the reply around it. Saying that there is a link does not show one: only the call does.
 - Only call a tool when the visitor asks for it. A question is answered here, in the chat.
@@ -130,7 +131,9 @@ export async function POST(req: Request): Promise<Response> {
   const result = streamText({
     model: MODEL,
     providerOptions: MODEL_OPTIONS,
-    instructions: `${VOICE}\n\n${aboutJose(new Date())}${SITE_GUIDE}`,
+    // The assistant is told the same count the page shows. If GitHub cannot be asked, it is told
+    // the last one written down rather than not answering.
+    instructions: `${VOICE}\n\n${aboutJose(new Date(), await sideMissions('last-written'))}${SITE_GUIDE}`,
     messages: await convertToModelMessages(recent),
     tools,
     maxOutputTokens: MAX_OUTPUT_TOKENS,

@@ -23,14 +23,21 @@ const Navigation = () => {
       </TurnLink>
 
       <ol className="site-nav-pages">
-        {PAGES.map(({ href, name }, index) => {
+        {PAGES.map(({ href, name, short }, index) => {
           const current = page === href;
           return (
             <li key={href}>
               <TurnLink href={href as Route} className="site-nav-link" aria-current={current ? 'page' : undefined}>
                 {current && <span className="log-beacon" aria-hidden="true" />}
                 <span className="site-nav-number site-nav-wide">{String(index + 1).padStart(2, '0')}</span>
-                {name}
+                {short ? (
+                  <>
+                    <span className="site-nav-wide">{name}</span>
+                    <span className="site-nav-narrow">{short}</span>
+                  </>
+                ) : (
+                  name
+                )}
               </TurnLink>
             </li>
           );

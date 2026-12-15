@@ -2,10 +2,14 @@
 
 import { createContext, useContext } from 'react';
 
-/** The pages of the book, in reading order. Turning forward goes down this list. */
-export const PAGES: ReadonlyArray<{ href: string; name: string }> = [
+/**
+ * The pages of the book, in reading order. Turning forward goes down this list. `short` is the
+ * name a page goes by in the menu of a narrow screen, where the five would not fit in full.
+ */
+export const PAGES: ReadonlyArray<{ href: string; name: string; short?: string }> = [
   { href: '/', name: 'Home' },
-  { href: '/experience', name: 'Experience' },
+  { href: '/experience', name: 'Experience', short: 'Work' },
+  { href: '/side-missions', name: 'Side missions', short: 'Side' },
   { href: '/chat', name: 'Chat' },
   { href: '/contact', name: 'Contact' },
 ];

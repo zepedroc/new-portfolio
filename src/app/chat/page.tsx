@@ -37,11 +37,13 @@ const OPENERS = [
 /**
  * Links in an answer: one to a page of this site turns to it, one to somewhere else on the site
  * goes there as a plain link (the page still turns, as it does for the browser's back button),
- * and any other opens beside it.
+ * an address or a phone number opens the program for it and leaves no empty tab behind, and any
+ * other opens beside it.
  */
 function AnswerLink({ href = '', children }: ComponentProps<'a'>) {
   if (PAGES.some((page) => page.href === href)) return <TurnLink href={href as Route}>{children}</TurnLink>;
   if (href.startsWith('/') && !href.startsWith('//')) return <Link href={href as Route}>{children}</Link>;
+  if (/^(mailto|tel):/i.test(href)) return <a href={href}>{children}</a>;
   return (
     <a href={href} target="_blank" rel="noopener noreferrer">
       {children}
@@ -157,7 +159,7 @@ export default function ChatPage() {
         <header className="motion-safe:animate-fade-in-up">
           <p className="log-label flex items-center gap-3">
             <span className="log-beacon" aria-hidden="true" />
-            Mission log · Entry 03
+            Mission log · Entry 04
           </p>
           <h1 className="text-4xl sm:text-6xl font-thin tracking-tighter text-foreground mt-4 sm:mt-6">Mission control</h1>
           <p className="text-base sm:text-xl text-muted-foreground font-light mt-2 sm:mt-4">

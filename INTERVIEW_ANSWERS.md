@@ -9,7 +9,7 @@ I'm particularly proud of the **contact form's AI features**, specifically the t
 #### What It Does
 
 The contact form allows visitors to:
-1. **Generate a draft**: Fill in name, email, and subject, then click the sparkles icon to have AI generate a professional message draft
+1. **Generate a draft**: Fill in name, email, and subject, then click "Draft with AI" to have AI generate a professional message draft
 2. **Iteratively refine the draft**: Once a draft exists, users can provide feedback ("make it more casual", "add more detail about X") and the AI improves it accordingly
 
 #### Why I'm Proud of It
@@ -22,12 +22,12 @@ Most AI-powered forms either do nothing or completely write the message for you.
 
 The architecture demonstrates good software design:
 
-- **Frontend (React)**: Manages UI state, loading indicators, and user feedback via toasts
-- **API Layer (Next.js)**: Acts as a proxy to hide the backend URL and handle auth headers
-- **Backend (FastAPI)**: Contains all AI logic, isolated and independently deployable
+- **Frontend (React)**: Manages UI state, loading indicators, and user feedback via notices in the form itself
+- **API Layer (Next.js route handlers)**: Checks each field and its length, limits how many requests one visitor can make in a minute, and keeps the model's key on the server
+- **AI logic (`src/lib/contact-draft.ts`)**: The prompts and the call to the model live in one module, shared by both routes. The model is reached with the AI SDK through the Vercel AI Gateway, so changing it is a one-line change in `src/lib/ai.ts`
 
 ```
-Contact Page → /api/backend/api/contact/draft → FastAPI (AI Processing)
+Contact Page → /api/contact/draft → Vercel AI Gateway (model)
 ```
 
 **3. Progressive Enhancement**
@@ -36,28 +36,28 @@ The form works without AI features, so users can still manually type their messa
 
 **4. State Management Thoughtfulness**
 
-I track `hasDraft` separately from `formData.message` to conditionally show the "Improve Draft" UI only when contextually relevant. This avoids cluttering the interface when the user hasn't engaged with AI features yet.
+I track `hasDraft` separately from `form.message` to conditionally show the "Revise the draft" UI only when contextually relevant. This avoids cluttering the interface when the user hasn't engaged with AI features yet.
 
 ```tsx
-const [hasDraft, setHasDraft] = useState(false);
+const [hasDraft, setHasDraft] = useState(drafted !== null);
 // ...
-{hasDraft && formData.message && (
-  <div className="flex items-center gap-2">
-    {/* Improve Draft UI */}
+{hasDraft && form.message && (
+  <div className="log-field">
+    {/* Revise the draft UI */}
   </div>
 )}
 ```
 
 **5. Keyboard Accessibility**
 
-I added Enter key support for the improvement input, making the flow feel natural:
+I added Enter key support for the revision input, making the flow feel natural:
 
 ```tsx
-onKeyDown={(e) => {
-  if (e.key === 'Enter') {
-    e.preventDefault();
-    handleImproveDraft();
-  }
+onKeyDown={(event) => {
+  // Enter here revises the draft; it must not send the message.
+  if (event.key !== 'Enter') return;
+  event.preventDefault();
+  void handleRevise();
 }}
 ```
 
@@ -73,17 +73,17 @@ The project currently has **no automated tests**.
 
 #### Why It's a Problem
 
-1. **Regression Risk**: Any change to the AI integration, form logic, or API proxy could break functionality without immediate feedback
+1. **Regression Risk**: Any change to the AI integration, form logic, or API routes could break functionality without immediate feedback
 
 2. **Refactoring Confidence**: I hesitate to refactor code because it's hard to verify if everything still works correctly after changes
 
-3. **CI/CD Weakness**: Without tests, the build pipeline only catches type errors and linting issues, not behavioral bugs
+3. **CI/CD Weakness**: There is no CI pipeline, and without tests the build on Vercel only catches type errors, not behavioral bugs
 
 #### Specific Areas That Need Testing
 
 | Area | Test Type | What to Test |
 |------|-----------|--------------|
-| `api.ts` utility | Unit (Vitest) | Error handling, URL construction, response parsing |
+| `missions.ts`, `rate-limit.ts`, `contact-draft.ts` | Unit (Vitest) | Durations and dates of the jobs, the limit of requests per minute, validation of the form's fields |
 | Contact form | Integration | Draft creation flow, improvement flow, form submission |
 | Chat page | Integration | Message sending, response rendering, reset functionality |
 | Full user flows | E2E (Playwright) | Complete contact form journey with AI assistance |
@@ -101,7 +101,7 @@ test('contact form AI draft flow', async ({ page }) => {
   await page.fill('[name="email"]', 'test@example.com');
   await page.fill('[name="subject"]', 'Project Inquiry');
   
-  await page.click('[aria-label="Create draft"]');
+  await page.getByRole('button', { name: 'Draft with AI' }).click();
   await expect(page.locator('[name="message"]')).not.toBeEmpty();
 });
 ```
@@ -111,13 +111,15 @@ test('contact form AI draft flow', async ({ page }) => {
 Fast, modern, and works well with TypeScript:
 
 ```typescript
-describe('apiRequest', () => {
-  it('constructs correct URL for nested endpoints', () => {
-    // Test that 'api/contact/draft' becomes '/api/backend/api/contact/draft'
+describe('durationLabel', () => {
+  it('counts the first and the last month whole', () => {
+    expect(durationLabel('2018-02', '2020-11')).toBe('2y 10m');
   });
-  
-  it('handles 500 errors gracefully', async () => {
-    // Mock fetch to return 500, verify error is thrown with correct message
+});
+
+describe('tooManyRequests', () => {
+  it('answers 429 once a visitor is over the limit for the minute', () => {
+    // Send eleven requests from the same address, verify the last one gets a 429 with Retry-After
   });
 });
 ```
@@ -127,8 +129,8 @@ describe('apiRequest', () => {
 ```yaml
 # .github/workflows/test.yml
 - name: Run unit tests
-  run: npm run test
+  run: bun run test
 
 - name: Run E2E tests
-  run: npx playwright test
+  run: bunx playwright test
 ```
