@@ -1,9 +1,12 @@
 import { Analytics } from '@vercel/analytics/react';
+import type { Metadata } from 'next';
 import { Inter, JetBrains_Mono } from 'next/font/google';
 
 import Navigation from '@/components/Navigation';
 import { ServiceHatch } from '@/components/hatch/ServiceHatch';
 import { PageTurnProvider } from '@/components/page-turn/PageTurnProvider';
+
+import { SITE_URL } from '@/lib/site-url';
 
 import '@/index.css';
 
@@ -19,12 +22,21 @@ const jetBrainsMono = JetBrains_Mono({
   adjustFontFallback: false,
 });
 
-export const metadata = {
-  title: 'José Mota',
-  description: 'Portfolio',
+const DESCRIPTION =
+  'José Mota, software developer in Vila Real, Portugal: his missions so far, an assistant to ask about his work, and a way to reach him.';
+
+export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
+  title: { template: '%s · José Mota', default: 'José Mota' },
+  description: DESCRIPTION,
+  // The picture a shared link shows is `opengraph-image.png`, beside this file.
+  openGraph: { type: 'website', siteName: 'José Mota', title: 'José Mota', description: DESCRIPTION },
+  twitter: { card: 'summary_large_image', title: 'José Mota', description: DESCRIPTION },
   icons: {
     icon: [{ url: '/favicon.svg', type: 'image/svg+xml' }],
-    apple: [{ url: '/favicon.svg' }],
+    // The favicon drawn at 180 pixels, square: iOS takes no SVG for the home screen, and rounds
+    // the corners itself.
+    apple: [{ url: '/apple-touch-icon.png', sizes: '180x180', type: 'image/png' }],
   },
 };
 

@@ -21,7 +21,8 @@ export default [
     },
     rules: {
       ...reactHooks.configs.recommended.rules,
-      'react-refresh/only-export-components': ['warn', { allowConstantExport: true }],
+      // A page or layout's metadata is read by Next, not by Fast Refresh.
+      'react-refresh/only-export-components': ['warn', { allowConstantExport: true, allowExportNames: ['metadata'] }],
     },
   },
 ];

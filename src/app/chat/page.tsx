@@ -5,6 +5,7 @@ import { type ComponentProps, type FormEvent, Fragment, useEffect, useRef, useSt
 import { type UIMessage, getToolName, isToolUIPart } from 'ai';
 import { ArrowUp, RotateCcw } from 'lucide-react';
 import type { Route } from 'next';
+import Link from 'next/link';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 
@@ -12,8 +13,18 @@ import { useChat } from '@ai-sdk/react';
 
 import { currentSession, newSession } from '@/components/chat/session';
 import { TurnLink } from '@/components/page-turn/TurnLink';
+import { PAGES } from '@/components/page-turn/context';
 
-import { leaveForArrival, offeredLink, spokenLine } from '@/lib/mission-control';
+import { CHAT_QUESTION_MAX_LENGTH, leaveForArrival, offeredLink, spokenLine } from '@/lib/mission-control';
+
+/** This close to the end of the transcript, in pixels, the reader is following it as it grows. */
+const FOLLOW_SLACK = 48;
+
+/** The conversation without its last, failed turn: the question that got no answer, and any part of one. */
+const withoutFailedTurn = (messages: UIMessage[]) => {
+  const question = messages.findLastIndex((message) => message.role === 'user');
+  return question >= 0 ? messages.slice(0, question) : messages;
+};
 
 /** Things to ask, offered while nothing has been asked yet. */
 const OPENERS = [
@@ -23,9 +34,16 @@ const OPENERS = [
   "I'd like to get in touch with him",
 ];
 
-/** Links in an answer: one to a page of this site turns to it, any other opens beside it. */
+/**
+ * Links in an answer: one to a page of this site turns to it, one to somewhere else on the site
+ * goes there as a plain link (the page still turns, as it does for the browser's back button),
+ * an address or a phone number opens the program for it and leaves no empty tab behind, and any
+ * other opens beside it.
+ */
 function AnswerLink({ href = '', children }: ComponentProps<'a'>) {
-  if (href.startsWith('/')) return <TurnLink href={href as Route}>{children}</TurnLink>;
+  if (PAGES.some((page) => page.href === href)) return <TurnLink href={href as Route}>{children}</TurnLink>;
+  if (href.startsWith('/') && !href.startsWith('//')) return <Link href={href as Route}>{children}</Link>;
+  if (/^(mailto|tel):/i.test(href)) return <a href={href}>{children}</a>;
   return (
     <a href={href} target="_blank" rel="noopener noreferrer">
       {children}
@@ -80,11 +98,13 @@ function Entry({ message }: { message: UIMessage }) {
 
 export default function ChatPage() {
   const [session, setSession] = useState(currentSession);
-  const { messages, status, sendMessage } = useChat({ chat: session });
+  const { messages, status, sendMessage, setMessages } = useChat({ chat: session });
 
   const [input, setInput] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
   const transcriptRef = useRef<HTMLDivElement>(null);
+  /** Is the reader at the end of the transcript? Scrolled up to read, they are left there. */
+  const followingRef = useRef(true);
 
   const waiting = status === 'submitted';
   const busy = waiting || status === 'streaming';
@@ -98,14 +118,25 @@ export default function ChatPage() {
     }
   }, []);
 
-  // Keep the latest line in view. The transcript is scrolled by itself, never the page around it.
+  // Keep the latest line in view, unless the reader has scrolled up to read. The transcript is
+  // scrolled by itself, never the page around it.
   useEffect(() => {
     const transcript = transcriptRef.current;
-    if (transcript) transcript.scrollTop = transcript.scrollHeight;
+    if (transcript && followingRef.current) transcript.scrollTop = transcript.scrollHeight;
   }, [messages, status]);
+
+  const handleTranscriptScroll = () => {
+    const transcript = transcriptRef.current;
+    if (!transcript) return;
+    followingRef.current = transcript.scrollHeight - transcript.scrollTop - transcript.clientHeight <= FOLLOW_SLACK;
+  };
 
   const ask = (text: string) => {
     if (!text.trim() || busy) return;
+    // Asked again after the signal was lost: the question that got no answer goes, so that the
+    // model is not sent it twice.
+    if (status === 'error') setMessages(withoutFailedTurn);
+    followingRef.current = true;
     void sendMessage({ text });
     setInput('');
   };
@@ -123,11 +154,12 @@ export default function ChatPage() {
 
   return (
     <div className="grid-pattern pt-16">
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 h-[calc(100dvh-4rem)] flex flex-col pt-8 pb-6 lg:pt-14 lg:pb-20">
-        <header className="animate-fade-in-up">
+      {/* With a mouse, the bottom corners of the sheet are there to drag: the console stays clear of them. */}
+      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 h-[calc(100dvh-4rem)] flex flex-col pt-8 pb-6 [@media(hover:hover)_and_(pointer:fine)]:pb-20 lg:pt-14 lg:pb-20">
+        <header className="motion-safe:animate-fade-in-up">
           <p className="log-label flex items-center gap-3">
             <span className="log-beacon" aria-hidden="true" />
-            Mission log · Entry 03
+            Mission log · Entry 04
           </p>
           <h1 className="text-4xl sm:text-6xl font-thin tracking-tighter text-foreground mt-4 sm:mt-6">Mission control</h1>
           <p className="text-base sm:text-xl text-muted-foreground font-light mt-2 sm:mt-4">
@@ -144,7 +176,7 @@ export default function ChatPage() {
             </span>
           </div>
 
-          <div ref={transcriptRef} className="transcript">
+          <div ref={transcriptRef} className="transcript" onScroll={handleTranscriptScroll}>
             <div className="transcript-entry" data-from="control">
               <p className="transcript-speaker">Mission control</p>
               <div className="transcript-text">
@@ -192,6 +224,7 @@ export default function ChatPage() {
               onChange={(event) => setInput(event.target.value)}
               placeholder="Ask mission control"
               aria-label="Your message"
+              maxLength={CHAT_QUESTION_MAX_LENGTH}
               autoComplete="off"
               enterKeyHint="send"
             />

@@ -160,13 +160,6 @@
   box-shadow: var(--glow-white);
 }
 
-@utility text-gradient {
-  background: linear-gradient(180deg, hsl(0 0% 100%), hsl(0 0% 70%));
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
-}
-
 @utility border-minimal {
   position: relative;
 
@@ -358,6 +351,12 @@ Pure black and white aesthetic with sophisticated typography and spacing.
 
   .page-sheet-scroll::-webkit-scrollbar {
     display: none;
+  }
+
+  /* A page's title takes the focus when the page is arrived at, for the keyboard and screen
+     readers to go on from. It is not a control: no ring around it. */
+  [data-arrival-focus]:focus {
+    outline: none;
   }
 
   /* The page a drag started from waits out of sight, and goes on living meanwhile. */
@@ -577,7 +576,7 @@ Pure black and white aesthetic with sophisticated typography and spacing.
     display: none;
   }
 
-  /* The narrowest phones: smaller print, 7 pixels to the letter, so that the four names still fit. */
+  /* The narrowest phones: smaller print, 7 pixels to the letter, so that the five names still fit. */
   @media (width < 22.5rem) {
     .site-nav {
       font-size: 0.625rem;
@@ -589,10 +588,17 @@ Pure black and white aesthetic with sophisticated typography and spacing.
     }
   }
 
-  /* With room: the name in full, the pages numbered, and 9 pixels to the letter. */
+  /* With room: as far in as the labels of the corners. */
   @media (width >= 40rem) {
     .site-nav {
       padding-inline: 46px;
+    }
+  }
+
+  /* With more: the names in full, the pages numbered, and 9 pixels to the letter. The five pages
+     and the name take 810 pixels set so. */
+  @media (width >= 52rem) {
+    .site-nav {
       letter-spacing: 2.4px;
     }
 
@@ -610,6 +616,131 @@ Pure black and white aesthetic with sophisticated typography and spacing.
 
     .site-nav .log-beacon {
       right: calc(100% + 10px);
+    }
+  }
+}
+
+/* The side missions: set like the missions of the log, with no flight path to string them on. */
+@layer components {
+  .side-list {
+    display: grid;
+    gap: 5rem;
+    margin-top: 4rem;
+  }
+
+  .side-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem 2rem;
+    margin-top: 1.75rem;
+  }
+
+  /* The clips: one under the other on a phone and a tablet, and on a wider screen in a row at
+     one height, each as wide as its shape asks (a figure grows by its clip's width over its
+     height). Three in a row on a tablet would be too small to see, and their names would break. */
+  .side-clips {
+    display: grid;
+    gap: 3rem 2rem;
+    margin-top: 1.5rem;
+  }
+
+  /* One under the other, no clip is taller than this: an upright one would fill the screen. */
+  .side-clips > figure {
+    max-width: calc(30rem * var(--footage-ratio, 1.7778));
+  }
+
+  @media (width >= 40rem) {
+    .side-clips > figure {
+      max-width: calc(22rem * var(--footage-ratio, 1.7778));
+    }
+  }
+
+  @media (width >= 64rem) {
+    .side-clips {
+      display: flex;
+      align-items: flex-start;
+    }
+
+    .side-clips > figure {
+      flex: 1 1 0%;
+      flex-grow: var(--footage-ratio, 1.7778);
+      min-width: 0;
+      max-width: none;
+    }
+  }
+
+  /* A clip, or the place kept for one. In greys until it is played. */
+  .footage {
+    position: relative;
+    display: block;
+    width: 100%;
+    aspect-ratio: var(--footage-ratio, 16 / 9);
+    overflow: hidden;
+    border: 1px solid hsl(0 0% 100% / 0.16);
+    border-radius: 2px;
+    background: hsl(0 0% 100% / 0.02);
+  }
+
+  .footage[data-pending='true'] {
+    display: grid;
+    place-items: center;
+  }
+
+  /* A clip is pressed to play; the empty frame of one still to come is not. */
+  button.footage {
+    cursor: pointer;
+  }
+
+  /* The still and, over it, the clip: both fill the frame, cut alike. */
+  .footage img,
+  .footage video {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    filter: grayscale(1);
+  }
+
+  .footage video {
+    transition: filter 400ms ease;
+  }
+
+  .footage[data-playing='true'] video {
+    filter: none;
+  }
+
+  .footage-state {
+    position: absolute;
+    left: 0.75rem;
+    bottom: 0.6rem;
+    padding: 0.15rem 0.5rem;
+    border: 1px solid hsl(0 0% 100% / 0.3);
+    border-radius: 2px;
+    background: hsl(var(--background) / 0.7);
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: hsl(var(--foreground));
+    transition:
+      color 200ms ease,
+      border-color 200ms ease;
+  }
+
+  .footage:hover .footage-state {
+    color: hsl(var(--turn-accent));
+    border-color: hsl(var(--turn-accent));
+  }
+
+  .footage:focus-visible {
+    outline: 1px solid hsl(var(--turn-accent));
+    outline-offset: 4px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .footage video {
+      transition: none;
     }
   }
 }
@@ -1223,10 +1354,6 @@ Pure black and white aesthetic with sophisticated typography and spacing.
     transition: color 200ms ease;
   }
 
-  .trajectory-leg[data-lane='1'] {
-    bottom: calc(1.5rem + 0.5rem + 1.4rem);
-  }
-
   /* The bar itself. */
   .trajectory-leg::after {
     content: '';
@@ -1237,6 +1364,16 @@ Pure black and white aesthetic with sophisticated typography and spacing.
     background: currentColor;
   }
 
+  /* A leg laid over another's: brighter, and cut out of it by a gap at either end. */
+  .trajectory-leg[data-inside='true'] {
+    z-index: 1;
+    color: hsl(0 0% 100% / 0.8);
+  }
+
+  .trajectory-leg[data-inside='true']::after {
+    box-shadow: 0 0 0 2px hsl(var(--background));
+  }
+
   .trajectory-leg:hover,
   .trajectory-leg[data-current='true'] {
     color: hsl(var(--turn-accent));
@@ -1244,6 +1381,12 @@ Pure black and white aesthetic with sophisticated typography and spacing.
 
   .trajectory-leg[data-current='true']::after {
     box-shadow: 0 0 10px hsl(var(--turn-accent) / 0.7);
+  }
+
+  .trajectory-leg[data-inside='true'][data-current='true']::after {
+    box-shadow:
+      0 0 0 2px hsl(var(--background)),
+      0 0 10px hsl(var(--turn-accent) / 0.7);
   }
 
   .trajectory-number {

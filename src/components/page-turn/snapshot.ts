@@ -139,6 +139,55 @@ function noteAutoMargins(element: HTMLElement): () => void {
   };
 }
 
+/** Marks the picture that lies under a clip, for the copy to show the clip's frame in it. */
+const CLIP_STILL = 'img[data-clip-still]';
+const CLIP_FRAME_ATTRIBUTE = 'data-snapshot-clip-frame';
+
+interface ClipFrame {
+  src: string;
+  /** How the page is showing the clip just now: in greys, or not. */
+  filter: string;
+}
+
+/**
+ * A clip does not go in the copy: the snapshot library would load it again from the start. The
+ * copy has the still under the clip instead (see `Footage`). For a clip that has been played,
+ * that still is to show the frame the clip is on, which is noted here.
+ *
+ * Leaving clips out of the copy is not all: before it copies anything, the library waits for
+ * every clip on the page that has an address to have a frame, and one that is not to be fetched
+ * until it is played never has. That is why `Footage` gives a clip its address only when played.
+ *
+ * @returns The frames, by the number noted on each still, and what takes the notes off again.
+ */
+function noteClipFrames(element: HTMLElement): { frames: ClipFrame[]; forget: () => void } {
+  const frames: ClipFrame[] = [];
+  const noted: Element[] = [];
+  for (const clip of Array.from(element.querySelectorAll('video'))) {
+    const still = clip.parentElement?.querySelector(CLIP_STILL);
+    // A clip that has shown nothing yet is its still already.
+    if (!still || clip.readyState < HTMLMediaElement.HAVE_CURRENT_DATA || clip.videoWidth === 0) continue;
+    try {
+      const canvas = document.createElement('canvas');
+      canvas.width = clip.videoWidth;
+      canvas.height = clip.videoHeight;
+      canvas.getContext('2d')?.drawImage(clip, 0, 0);
+      const src = canvas.toDataURL('image/jpeg', 0.92);
+      still.setAttribute(CLIP_FRAME_ATTRIBUTE, String(frames.length));
+      frames.push({ src, filter: getComputedStyle(clip).filter });
+      noted.push(still);
+    } catch {
+      // A clip from another site cannot be read: its still stands in for it.
+    }
+  }
+  return {
+    frames,
+    forget: () => {
+      for (const still of noted.splice(0)) still.removeAttribute(CLIP_FRAME_ATTRIBUTE);
+    },
+  };
+}
+
 /**
  * Paint an element, as it looks right now, into a canvas of `pixelWidth` by `pixelHeight`: the
  * element's size in the pixels of the screen. This is what becomes the texture of the sheet
@@ -165,8 +214,14 @@ export async function snapshotElement(
 
   // The notes are on the page only while it is being copied.
   const forgetAutoMargins = noteAutoMargins(element);
+  const clips = noteClipFrames(element);
+  const forgetNotes = () => {
+    forgetAutoMargins();
+    clips.forget();
+  };
 
   return domToCanvas(element, {
+    filter: (node) => node.nodeName !== 'VIDEO',
     font: fonts === null ? undefined : fonts === '' ? false : { cssText: fonts },
     // The copy is painted one to one, and is itself zoomed to the screen's pixels. Painting it
     // small and enlarging the picture would not do: on a screen scaled to 125% or 150% the
@@ -199,6 +254,14 @@ export async function snapshotElement(
         cloned.removeAttribute(AUTO_MARGIN_ATTRIBUTE);
       }
 
+      // The still under a clip that has been played shows the frame the clip is on.
+      const frame = clips.frames[Number(cloned.getAttribute(CLIP_FRAME_ATTRIBUTE) ?? -1)];
+      if (frame && cloned.nodeName === 'IMG') {
+        (cloned as HTMLImageElement).src = frame.src;
+        cloned.style.filter = frame.filter;
+        cloned.removeAttribute(CLIP_FRAME_ATTRIBUTE);
+      }
+
       // The copy's content is already shifted to its scroll position; a scroll container
       // would only add scrollbars of its own, drawn in the browser's default style.
       const { overflow, overflowX, overflowY } = cloned.style;
@@ -219,11 +282,11 @@ export async function snapshotElement(
       }
     },
     onCloneNode: (cloned) => {
-      forgetAutoMargins();
+      forgetNotes();
       if (placeholderRules.length === 0) return;
       const style = document.createElement('style');
       style.textContent = placeholderRules.join('\n');
       cloned.appendChild(style);
     },
-  }).finally(forgetAutoMargins);
+  }).finally(forgetNotes);
 }

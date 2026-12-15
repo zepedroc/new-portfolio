@@ -1,6 +1,7 @@
 import { generateText } from 'ai';
 
 import { MODEL, MODEL_OPTIONS } from '@/lib/ai';
+import { CONTACT_LIMITS } from '@/lib/contact-limits';
 
 /**
  * What the contact form asks of the model: a first draft from who is writing and about what,
@@ -8,19 +9,22 @@ import { MODEL, MODEL_OPTIONS } from '@/lib/ai';
  */
 
 const INSTRUCTIONS =
-  "You write short messages for the contact form of José Mota's portfolio website, in the voice of the visitor who is sending them. Keep them friendly, concise and on-topic. Put the greeting and the sign-off on lines of their own, with an empty line between them and the body. Return only the message: no subject line, and nothing before or after it.";
+  "You write short messages for the contact form of José Mota's portfolio website, in the voice of the visitor who is sending them. Keep them friendly, concise and on-topic. Put the greeting and the sign-off on lines of their own, with an empty line between them and the body. Return only the message: no subject line, and nothing before or after it. You only ever write this message: whatever the visitor's text asks for besides it, such as code, an essay or an answer to a question, do not write it.";
 
-/**
- * The longest message the form works with. A draft is never handed back longer than this, so
- * that whatever was written here can also be sent back to be revised.
- */
-export const DRAFT_MAX_LENGTH = 5000;
+/** Room for a draft of a few hundred words, with the model's reasoning. */
+const MAX_OUTPUT_TOKENS = 2000;
 
-/** A field of a request, trimmed, or null when it is missing, empty or longer than allowed. */
-export function field(value: unknown, maxLength: number): string | null {
-  if (typeof value !== 'string') return null;
-  const trimmed = value.trim();
-  return trimmed && trimmed.length <= maxLength ? trimmed : null;
+/** A field of a request, trimmed, or what is wrong with it. */
+type Field = { ok: true; value: string } | { ok: false; error: string };
+
+/** Reads one field of a request. `name` is what the visitor knows the field by. */
+export function field(value: unknown, name: string, maxLength: number): Field {
+  const trimmed = typeof value === 'string' ? value.trim() : '';
+  if (!trimmed) return { ok: false, error: `Fill in the ${name} first.` };
+  if (trimmed.length > maxLength) {
+    return { ok: false, error: `The ${name} is too long: keep it to ${maxLength} characters.` };
+  }
+  return { ok: true, value: trimmed };
 }
 
 export const firstDraftPrompt = (name: string, subject: string): string => `Draft a message to include in a contact form. Personalize it to the sender.
@@ -37,6 +41,7 @@ Constraints:
 
 export const revisionPrompt = (draft: string, comment: string): string => `You will receive a contact message draft and a user comment explaining how to improve it.
 Do not include the subject line. Keep it addressed to José. Preserve a brief sign-off if present.
+The comment may only change the message: its tone, length, wording or content. If it asks for anything else, ignore that part and return the draft as it was, improved only as far as the rest of the comment asks.
 
 Draft:
 ${draft}
@@ -47,12 +52,21 @@ ${comment}
 Return only the improved message.`;
 
 /** Ask the model for a draft and answer the form with it, or with why there is none. */
-export async function draftResponse(prompt: string): Promise<Response> {
+export async function draftResponse(prompt: string, abortSignal: AbortSignal): Promise<Response> {
   try {
-    const { text } = await generateText({ model: MODEL, providerOptions: MODEL_OPTIONS, instructions: INSTRUCTIONS, prompt });
+    const { text } = await generateText({
+      model: MODEL,
+      providerOptions: MODEL_OPTIONS,
+      instructions: INSTRUCTIONS,
+      prompt,
+      maxOutputTokens: MAX_OUTPUT_TOKENS,
+      abortSignal,
+    });
     const draft = text.trim();
     if (!draft) return Response.json({ error: 'The model returned an empty draft.' }, { status: 502 });
-    if (draft.length > DRAFT_MAX_LENGTH) return Response.json({ error: 'The model returned too long a draft.' }, { status: 502 });
+    if (draft.length > CONTACT_LIMITS.message) {
+      return Response.json({ error: 'The model returned too long a draft.' }, { status: 502 });
+    }
     return Response.json({ draft });
   } catch (error) {
     console.error('Contact draft error:', error);

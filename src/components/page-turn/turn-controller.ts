@@ -56,6 +56,8 @@ export class TurnController {
   private phase: Phase = 'idle';
   private laid = false;
   private renderer: SheetRenderer | null = null;
+  /** The renderer could not be made: no WebGL, or its code did not load. */
+  private unavailable = false;
   private snapshot: typeof snapshotElement | null = null;
   private side: TurnSide = 'forward';
   private width = 0;
@@ -127,7 +129,9 @@ export class TurnController {
     this.dragTrail = [{ at, time: performance.now() }];
 
     if (!(await this.prepare(side))) {
+      // No sheet to drag: go to the page as a link would, without the turn.
       this.finish();
+      await this.hooks.navigate(href);
       return;
     }
 
@@ -231,6 +235,8 @@ export class TurnController {
 
   private async ensureRenderer(): Promise<SheetRenderer | null> {
     if (this.renderer) return this.renderer;
+    // Once the browser has said no, it says no again: the pages just change from then on.
+    if (this.unavailable) return null;
     const canvas = this.hooks.canvas();
     if (!canvas) return null;
     try {
@@ -245,6 +251,7 @@ export class TurnController {
       this.renderer ??= new Renderer(canvas);
     } catch (error) {
       console.warn('Page turn: no WebGL, falling back to plain navigation.', error);
+      this.unavailable = true;
       return null;
     }
     return this.renderer;

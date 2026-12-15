@@ -9,7 +9,10 @@ import { usePageTurn } from './context';
 
 type TurnLinkProps = Omit<ComponentProps<typeof Link>, 'href'> & {
   href: Route;
-  /** Run just before the page turns: not on a click that the browser takes to another tab. */
+  /**
+   * Run as the page starts to turn, before the next page is drawn: not on a click that the
+   * browser takes to another tab, nor on one that is dropped because a turn is under way.
+   */
   onTurn?: () => void;
 };
 
@@ -23,8 +26,7 @@ export function TurnLink({ href, onClick, onTurn, ...props }: TurnLinkProps) {
     if (event.defaultPrevented || event.button !== 0) return;
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
-    onTurn?.();
-    turnTo(href);
+    if (turnTo(href)) onTurn?.();
   };
 
   return <Link href={href} onClick={handleClick} {...props} />;

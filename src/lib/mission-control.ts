@@ -10,10 +10,22 @@ import { MISSIONS } from '@/data/missions';
 export const CONTROL_PAGES = {
   home: '/',
   experience: '/experience',
+  side_missions: '/side-missions',
   contact: '/contact',
 } as const;
 
 type ControlPage = keyof typeof CONTROL_PAGES;
+
+/** What each of them is called on the link. */
+const PAGE_NAMES: Record<ControlPage, string> = {
+  home: 'Home',
+  experience: 'Experience',
+  side_missions: 'Side missions',
+  contact: 'Contact',
+};
+
+/** The longest question the chat takes, in characters: its field stops there, and the server checks it. */
+export const CHAT_QUESTION_MAX_LENGTH = 2000;
 
 export const LINK_TO_PAGE = 'link_to_page';
 export const DRAFT_MESSAGE = 'draft_message';
@@ -75,7 +87,7 @@ export function offeredLink(toolName: string, input: unknown): OfferedLink | nul
   const { page, mission: wanted } = input as Partial<PageLinkInput>;
   if (!isControlPage(page)) return null;
   const mission = page === 'experience' ? MISSIONS.find((entry) => entry.number === wanted) : undefined;
-  const name = page.charAt(0).toUpperCase() + page.slice(1);
+  const name = PAGE_NAMES[page];
   return {
     href: CONTROL_PAGES[page],
     label: mission ? `Open ${name} · Mission ${String(mission.number).padStart(2, '0')}, ${mission.company}` : `Open ${name}`,

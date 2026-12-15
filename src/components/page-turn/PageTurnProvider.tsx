@@ -19,6 +19,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { PageLayer } from './PageLayer';
 import { PAGES, PageTurnContext } from './context';
 import type { TurnSide } from './curl';
+import { noteTraversal } from './scroll-memory';
 import { TurnController } from './turn-controller';
 
 /** A route that never shows up must not leave a turn hanging. */
@@ -83,6 +84,8 @@ interface PageCornerProps {
   page: { href: string; name: string } | undefined;
   side: TurnSide;
   controllerRef: RefObject<TurnController | null>;
+  /** Go to a page as a link would: what a press does when the page is not to move. */
+  turnTo: (href: string) => boolean;
 }
 
 /**
@@ -90,7 +93,7 @@ interface PageCornerProps {
  * is for a mouse: the menu and the keyboard reach the same pages, so it is hidden from touch
  * screens and screen readers.
  */
-function PageCorner({ page, side, controllerRef }: PageCornerProps) {
+function PageCorner({ page, side, controllerRef, turnTo }: PageCornerProps) {
   const endDrag = () => void controllerRef.current?.endDrag();
   return (
     <div
@@ -104,7 +107,13 @@ function PageCorner({ page, side, controllerRef }: PageCornerProps) {
       onMouseDown={(event: ReactMouseEvent<HTMLDivElement>) => event.preventDefault()}
       onPointerDown={(event: ReactPointerEvent<HTMLDivElement>) => {
         const controller = controllerRef.current;
-        if (!page || !controller || controller.busy || event.button !== 0 || prefersReducedMotion()) return;
+        if (!page || event.button !== 0) return;
+        // Nothing to drag where the page is not to move: a press goes to the page all the same.
+        if (!controller || prefersReducedMotion()) {
+          turnTo(page.href);
+          return;
+        }
+        if (controller.busy) return;
         event.currentTarget.setPointerCapture(event.pointerId);
         void controller.beginDrag(page.href, side, { x: event.clientX, y: event.clientY });
       }}
@@ -182,6 +191,12 @@ export function PageTurnProvider({ header, children }: PageTurnProviderProps) {
       }),
     [],
   );
+
+  // A page brought back by the browser's back and forward buttons comes back where it was left.
+  useEffect(() => {
+    window.addEventListener('popstate', noteTraversal);
+    return () => window.removeEventListener('popstate', noteTraversal);
+  }, []);
 
   // Back and forward in the browser's history turn the page that same way, where the browser
   // says which way it went. Where it does not, the order of the pages decides, as for a link.
@@ -267,10 +282,13 @@ export function PageTurnProvider({ header, children }: PageTurnProviderProps) {
     });
     controllerRef.current = controller;
 
-    // Fetch the renderer when the browser has a moment, so the first turn starts at once.
+    // Fetch the renderer when the browser has a moment, so the first turn starts at once. Not
+    // where the pages are not to move: there it would hold a graphics context for nothing.
     const idle = window.requestIdleCallback ?? ((run: () => void) => window.setTimeout(run, 400));
     const cancelIdle = window.cancelIdleCallback ?? window.clearTimeout;
-    const warmUp = idle(() => void controller.warmUp());
+    const warmUp = idle(() => {
+      if (!prefersReducedMotion()) void controller.warmUp();
+    });
 
     if (process.env.NODE_ENV !== 'production') {
       window.__pageTurn = {
@@ -293,14 +311,15 @@ export function PageTurnProvider({ header, children }: PageTurnProviderProps) {
   const turnTo = useCallback(
     (href: string) => {
       const from = pathnameRef.current;
-      if (href === from) return;
+      if (href === from) return false;
       const controller = controllerRef.current;
       if (!controller || prefersReducedMotion()) {
         router.push(href as Route);
-        return;
+        return true;
       }
-      if (controller.busy) return;
+      if (controller.busy) return false;
       void controller.turnTo(href, sideBetween(from, href));
+      return true;
     },
     [router],
   );
@@ -334,9 +353,11 @@ export function PageTurnProvider({ header, children }: PageTurnProviderProps) {
   // pulled it, only further, so a short swipe is enough.
   const sheetProps = {
     onPointerDown: (event: ReactPointerEvent<HTMLDivElement>) => {
+      // A second finger, or a mouse, while a swipe is under way is not a new swipe: the first
+      // one goes on, and is let go of as usual.
+      if (event.pointerType !== 'touch' || !event.isPrimary) return;
       swipeRef.current = null;
       const controller = controllerRef.current;
-      if (event.pointerType !== 'touch' || !event.isPrimary) return;
       if (!controller || controller.busy || prefersReducedMotion()) return;
       // The edges of the screen belong to the system's own back and forward gestures.
       if (event.clientX < SWIPE_EDGE || event.clientX > window.innerWidth - SWIPE_EDGE) return;
@@ -406,8 +427,8 @@ export function PageTurnProvider({ header, children }: PageTurnProviderProps) {
 
       {/* Both corners stay mounted whatever the page: the route changes in the middle of a drag,
           and a corner that unmounted then would take the pointer, and the end of the drag, with it. */}
-      <PageCorner page={nextPage} side="forward" controllerRef={controllerRef} />
-      <PageCorner page={previousPage} side="backward" controllerRef={controllerRef} />
+      <PageCorner page={nextPage} side="forward" controllerRef={controllerRef} turnTo={turnTo} />
+      <PageCorner page={previousPage} side="backward" controllerRef={controllerRef} turnTo={turnTo} />
     </PageTurnContext.Provider>
   );
 }
