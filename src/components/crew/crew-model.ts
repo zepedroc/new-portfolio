@@ -45,7 +45,7 @@ export interface CrewModel {
   tail: Float32Array;
   /** 0..1: how much a glyph belongs to the dog's head. */
   head: Float32Array;
-  /** 1 on the dog's ears. */
+  /** 0..1 from the base to the tips of the dog's ears. */
   ear: Float32Array;
   /** 0..1: how much a glyph belongs to the astronaut's helmet. */
   helmet: Float32Array;
@@ -417,7 +417,10 @@ function buildCrew(pixels: Uint8ClampedArray, columns: number, rows: number): Cr
     if (figure === DOG) {
       glyph.tail = column < tailEnd ? Math.min(1, (tailEnd - column) / tailLength) : 0;
       glyph.head = smoothstep(neckRow + 2.5, neckRow - 2.5, row);
-      glyph.ear = row <= earRow ? 1 : 0;
+      glyph.ear = smoothstep(earRow + 4, earRow - 1, row);
+      // The collar crosses the neck at a slant, just below the jaw.
+      const collarRow = neckRow + (column - neckColumn) * 0.38;
+      if (Math.abs(row - collarRow) < 0.85 * scaleY) glyph.tint = 1;
     } else {
       glyph.helmet = smoothstep(collar[1] - 2, collar[1] + 2, y);
       if (armOf[i] === NEAR_ARM) {

@@ -10,8 +10,8 @@ const MARGIN = 220;
 const CONTROLS = 'a, button, input, textarea, select, label, nav, .page-corner';
 
 /**
- * The astronaut and the dog, made of glyphs, adrift: they turn to the pointer, part where it
- * passes, and scatter when pressed. Falls back to their picture where WebGL is not to be had.
+ * The astronaut and the dog are made of glyphs that part under the pointer and scatter
+ * when pressed. Falls back to their picture where WebGL is not to be had.
  */
 export function Crew({ className }: { className?: string }) {
   const stageRef = useRef<HTMLDivElement>(null);

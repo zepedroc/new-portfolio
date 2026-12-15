@@ -19,6 +19,7 @@ import {
 } from 'three';
 
 import { ASTRONAUT, type Arm, type CrewModel, DOG, GLYPHS, NEAR_ARM } from './crew-model';
+import { routineAt, smoothstep } from './crew-routine';
 
 /** The one accent colour. Keep in step with --turn-accent in index.css. */
 const ACCENT: [number, number, number] = [1.0, 0.42, 0.16];
@@ -54,7 +55,7 @@ const VERTEX_SHADER = /* glsl */ `
   uniform float uPixelRatio;
   uniform float uCameraDistance;
   uniform float uAlive;
-  uniform vec2 uYaw;
+  uniform vec4 uTurns;
 
   attribute vec3 aNormal;
   attribute float aBody;
@@ -80,13 +81,16 @@ const VERTEX_SHADER = /* glsl */ `
     gl_Position = projectionMatrix * inView;
 
     // The way the surface faces, turned as its figure is turned, lit from above the left shoulder.
-    float yaw = aBody < 0.5 ? uYaw.x : (aBody < 1.5 ? uYaw.y : 0.0);
+    bool glass = aBody < 0.5 && aTint > 0.0;
+    float yaw = aBody < 0.5 ? uTurns.x : (aBody < 1.5 ? uTurns.y : 0.0);
+    if (glass) yaw += uTurns.z;
     float c = cos(yaw);
     float s = sin(yaw);
     vec3 normal = vec3(aNormal.x * c + aNormal.z * s, aNormal.y, aNormal.z * c - aNormal.x * s);
+    if (glass) normal.yz = mat2(cos(uTurns.w), -sin(uTurns.w), sin(uTurns.w), cos(uTurns.w)) * normal.yz;
     normal = normalize(normalMatrix * normal);
     float lambert = max(dot(normal, normalize(vec3(-0.45, 0.6, 0.66))), 0.0);
-    float light = aBody > 1.5 ? 1.0 : 0.38 + 1.0 * pow(lambert, 1.25);
+    float light = aBody > 1.5 ? 1.0 : 0.45 + pow(lambert, 1.25);
 
     // The figures are solid: a glyph on the far side of one is hidden behind it. A glyph that has
     // been knocked loose glows, and shows wherever it is.
@@ -99,15 +103,14 @@ const VERTEX_SHADER = /* glsl */ `
     vGlyph = floor(hash(aSeed * 91.7 + tick) * 32.0);
     float twinkle = 0.8 + 0.2 * hash(aSeed * 13.3 + floor(uTime * 3.0 * uAlive + aSeed * 11.0));
 
-    // Now and then a scan runs up the two of them.
-    float sweep = mod(uTime - 5.0, 11.0) / 2.6;
-    float scanAt = mix(-58.0, 58.0, sweep);
-    float scan = aBody < 1.5 && sweep < 1.0 && uTime > 5.0 ? exp(-pow((position.y - scanAt) / 1.1, 2.0)) : 0.0;
-    scan *= uAlive;
+    // A soft reflection moves across the curved visor as the helmet turns.
+    vec2 offset = normal.xy - vec2(-0.33, 0.31);
+    float glint = glass ? exp(-dot(offset, offset) * 28.0) : 0.0;
+    float rim = glass ? 0.5 * (1.0 - max(0.0, facing)) : 0.0;
 
-    vLight = aShade * light * twinkle + scan * 0.5;
-    vHeat = clamp(aHeat + scan * 0.85, 0.0, 1.0);
-    vTint = aTint;
+    vLight = aShade * light * twinkle + glint + rim;
+    vHeat = aHeat;
+    vTint = aTint * (1.0 - glint);
     vAlpha = smoothstep(0.0, 0.45, uTime - aDelay) * seen;
 
     gl_PointSize = uCell * aSize * (1.0 + vHeat * 0.3) * uPixelRatio * (uCameraDistance / -inView.z);
@@ -168,36 +171,6 @@ function drawAtlas(): HTMLCanvasElement {
   });
   return canvas;
 }
-
-type Act = 'idle' | 'stroke';
-
-/** What the astronaut does once the two have arrived, over and over. */
-const ROUTINE: ReadonlyArray<{ act: Act; seconds: number }> = [
-  { act: 'stroke', seconds: 6.6 },
-  { act: 'idle', seconds: 5.5 },
-];
-const ROUTINE_SECONDS = ROUTINE.reduce((total, { seconds }) => total + seconds, 0);
-const ROUTINE_STARTS = 3.6;
-/** Reaching for the dog takes this long, and so does letting go; each stroke takes that long. */
-const REACH_SECONDS = 0.9;
-const STROKE_SECONDS = 1.3;
-
-/** Which part of the routine is on at this time, and how far into it. */
-function actAt(time: number): { act: Act; since: number; seconds: number } {
-  let since = (time - ROUTINE_STARTS) % ROUTINE_SECONDS;
-  if (time >= ROUTINE_STARTS) {
-    for (const { act, seconds } of ROUTINE) {
-      if (since < seconds) return { act, since, seconds };
-      since -= seconds;
-    }
-  }
-  return { act: 'idle', since: 0, seconds: 1 };
-}
-
-const smoothstep = (from: number, to: number, value: number) => {
-  const t = Math.min(1, Math.max(0, (value - from) / (to - from)));
-  return t * t * (3 - 2 * t);
-};
 
 /** How far the elbow folds in the plane of the picture when the arm reaches out, in radians. */
 const ELBOW_FOLD = 0.12;
@@ -294,6 +267,7 @@ export class CrewScene {
   private readonly atlas: CanvasTexture;
 
   private readonly position: Float32Array;
+  private readonly displacement: Float32Array;
   private readonly velocity: Float32Array;
   private readonly origin: Float32Array;
   private readonly delay: Float32Array;
@@ -352,6 +326,7 @@ export class CrewScene {
 
     const { count } = model;
     this.position = new Float32Array(count * 3);
+    this.displacement = new Float32Array(count * 3);
     this.velocity = new Float32Array(count * 3);
     this.origin = new Float32Array(count * 3);
     this.delay = new Float32Array(count);
@@ -386,7 +361,7 @@ export class CrewScene {
         uPixelRatio: { value: 1 },
         uCameraDistance: { value: 1 },
         uAlive: { value: still ? 0 : 1 },
-        uYaw: { value: [0, 0] },
+        uTurns: { value: [0, 0, 0, 0] },
         uAtlas: { value: this.atlas },
         uAccent: { value: ACCENT },
       },
@@ -473,11 +448,14 @@ export class CrewScene {
 
     // A press beside the two does nothing: it has to land on one of them. A mouse was already
     // found to be over one on the last frame; a finger arrives unannounced, so look for a glyph under it.
-    let landed = this.pointerKnown && (this.overAstronaut || this.overDog);
+    let hitDog = this.overDog;
+    let landed = this.overAstronaut || hitDog;
     for (let i = 0; i < model.count && !landed; i++) {
-      landed =
-        (model.body[i] === ASTRONAUT || model.body[i] === DOG) &&
-        Math.hypot((position[i * 3] ?? 0) - x, (position[i * 3 + 1] ?? 0) - y) < TOUCH_RADIUS * 1.5;
+      if (model.body[i] !== ASTRONAUT && model.body[i] !== DOG) continue;
+      if (Math.hypot(position[i * 3] - x, position[i * 3 + 1] - y) < TOUCH_RADIUS * 1.5) {
+        landed = true;
+        hitDog = model.body[i] === DOG;
+      }
     }
     if (!landed) return;
 
@@ -507,9 +485,8 @@ export class CrewScene {
       this.driftY.speed += (awayY / Math.max(away, 1)) * push;
       this.roll.speed += (awayX >= 0 ? -1 : 1) * (1 - away / 48) * 1.6;
     }
-    const [dogX, dogY] = model.dogPivot;
-    if (Math.hypot(dogX - x, dogY + 17 - y) < 36) {
-      this.hop.speed += 30;
+    if (hitDog) {
+      this.hop.speed = 36;
       this.excitement = 1;
     }
   }
@@ -594,7 +571,7 @@ export class CrewScene {
 
   private step(dt: number): void {
     this.time += dt;
-    const { time, model, position, velocity, origin, delay, heat } = this;
+    const { time, model, position, displacement, velocity, origin, delay, heat } = this;
     const { uniforms } = this.material;
 
     // The whole scene sways a little by itself, which shows the two in the round.
@@ -633,17 +610,7 @@ export class CrewScene {
     settle(this.roll, 6, 2, dt);
     settle(this.turn, 6, 2.4, dt);
 
-    // What the astronaut is up to: now and then it strokes the dog.
-    const { act, since, seconds } = actAt(time);
-    const stroking =
-      act === 'stroke'
-        ? smoothstep(0, REACH_SECONDS, since) * (1 - smoothstep(seconds - REACH_SECONDS, seconds, since))
-        : 0;
-    const strokePhase = act === 'stroke' ? (Math.max(0, since - REACH_SECONDS) * 2 * Math.PI) / STROKE_SECONDS : 0;
-    // The hand runs back over the dog's head, lifts, and comes forward again.
-    const travel = 0.5 - 0.5 * Math.cos(strokePhase);
-    const lifted = Math.max(0, -Math.sin(strokePhase));
-    const pressing = stroking * Math.max(0, Math.sin(strokePhase));
+    const { stroke: stroking, lift, press, travel, curious } = routineAt(time);
 
     // Busy with the dog, it stands still and leans over; otherwise it sways where it stands.
     const calm = 1 - 0.85 * stroking;
@@ -663,12 +630,17 @@ export class CrewScene {
     const sinTurn = Math.sin(turn);
     const [collarX, collarY] = model.collar;
     const tilt = stroking * 0.17 + Math.sin(time * 0.5) * 0.02;
+    const helmetTurn = -stroking * 0.1;
+    const helmetPitch = -stroking * 0.14;
 
     // The arm goes to the dog's head, wherever leaning and drifting have left the shoulder.
     const pose = this.arm;
+    settle(this.hop, 90, 9, dt);
     const hop = Math.max(0, this.hop.value);
+    const jump = Math.min(1, hop / 8);
+    const landing = Math.min(1, Math.max(0, -this.hop.value * 2));
     const handX = model.strokeFrom[0] + (model.strokeTo[0] - model.strokeFrom[0]) * travel - floatX;
-    const handY = model.strokeFrom[1] + (model.strokeTo[1] - model.strokeFrom[1]) * travel + lifted * 2.2 + hop - floatY;
+    const handY = model.strokeFrom[1] + (model.strokeTo[1] - model.strokeFrom[1]) * travel + lift * 2.2 + hop - floatY;
     pose.reach(pivotX + handX * cosRoll + handY * sinRoll, pivotY - handX * sinRoll + handY * cosRoll, stroking);
     pose.forward = stroking;
 
@@ -679,22 +651,17 @@ export class CrewScene {
     const thrill = Math.max(overDog ? 1 : 0, stroking);
     this.excitement += (thrill - this.excitement) * (1 - Math.exp(-dt * (thrill > this.excitement ? 5 : 0.9)));
     this.wagPhase += dt * (4.5 + this.excitement * 15);
-    settle(this.hop, 90, 9, dt);
-    const wag = 0.7 + this.excitement * 2.5;
-    const breath = 1 + Math.sin(time * 1.7) * 0.007;
-    // Stroked, the dog lifts its head into the hand, gives under it, and lays its ears back.
+    const wag = 0.8 + this.excitement * 2;
+    const breath = 1 + Math.sin(time * 1.7) * 0.007 - landing * 0.07;
     const nod =
-      Math.sin(time * 0.6) * 0.04 +
-      (this.excitement - stroking) * Math.sin(time * 3.4) * 0.13 +
-      stroking * 0.07 -
-      pressing * 0.09;
-    const earsBack = stroking * travel * (1 - lifted) * 1.8;
+      Math.sin(time * 0.6) * 0.04 + curious * 0.24 + jump * 0.12 - landing * 0.16 + stroking * (0.12 - press * 0.13);
+    const earsBack = stroking * travel * (1 - lift) * 1.8 + jump * 1.2 - landing * 0.8;
     const dogTurn = Math.sin(time * 0.33 + 0.6) * 0.1;
     const cosDog = Math.cos(dogTurn);
     const sinDog = Math.sin(dogTurn);
 
     if (uniforms.uTime) uniforms.uTime.value = time;
-    if (uniforms.uYaw) uniforms.uYaw.value = [turn, dogTurn];
+    if (uniforms.uTurns) uniforms.uTurns.value = [turn, dogTurn, helmetTurn, helmetPitch];
 
     const cool = Math.exp(-dt * 2.4);
     const strength = this.pointerStrength;
@@ -735,18 +702,20 @@ export class CrewScene {
             jointedY = pose.elbowY + fromX * Math.sin(second) + fromY * Math.cos(second);
           }
           // The bend that goes backwards: the arm draws in towards the shoulder, the elbow recedes.
-          const out = Math.max(
-            0,
-            (jointedX - pose.shoulderX) * pose.towardsX + (jointedY - pose.shoulderY) * pose.towardsY,
-          );
+          const out = Math.max(0, (jointedX - pose.shoulderX) * pose.towardsX + (jointedY - pose.shoulderY) * pose.towardsY);
           jointedX -= pose.towardsX * out * pose.shorten;
           jointedY -= pose.towardsY * out * pose.shorten;
           const fromEnd = Math.max(0, Math.min(along, pose.half * 2 - along));
           jointedZ += pose.forward * upper - pose.back * fromEnd;
         } else if (helmet > 0) {
           const angle = tilt * helmet;
-          const fromX = jointedX - collarX;
-          const fromY = jointedY - collarY;
+          const yaw = helmetTurn * helmet;
+          const pitch = helmetPitch * helmet;
+          const dx = jointedX - collarX;
+          const dz = jointedZ * Math.cos(yaw) - dx * Math.sin(yaw);
+          const fromX = dx * Math.cos(yaw) + jointedZ * Math.sin(yaw);
+          const fromY = (jointedY - collarY) * Math.cos(pitch) + dz * Math.sin(pitch);
+          jointedZ = dz * Math.cos(pitch) - (jointedY - collarY) * Math.sin(pitch);
           jointedX = collarX + fromX * Math.cos(angle) - fromY * Math.sin(angle);
           jointedY = collarY + fromX * Math.sin(angle) + fromY * Math.cos(angle);
         }
@@ -769,6 +738,13 @@ export class CrewScene {
           const fromNeckY = y - neckY;
           x = neckX + fromNeckX * Math.cos(angle) - fromNeckY * Math.sin(angle);
           y = neckY + fromNeckX * Math.sin(angle) + fromNeckY * Math.cos(angle);
+        }
+        if (jump > 0) {
+          // The front paws tuck up under the chest while the hindquarters trail behind.
+          const foreleg = x > neckX - 3;
+          const belowChest = smoothstep(dogY + 16, dogY, y) * jump;
+          x += belowChest * (foreleg ? 3.5 : -1);
+          y += belowChest * (foreleg ? 5 : -3);
         }
         const tail = model.tail[i] ?? 0;
         if (tail > 0) {
@@ -799,16 +775,17 @@ export class CrewScene {
         continue;
       }
 
-      let positionX = position[at] ?? 0;
-      let positionY = position[at + 1] ?? 0;
-      let positionZ = position[at + 2] ?? 0;
+      // Only loose glyphs have inertia. Attached glyphs follow the pose exactly, even at take-off.
+      const offsetX = displacement[at] ?? 0;
+      const offsetY = displacement[at + 1] ?? 0;
+      const offsetZ = displacement[at + 2] ?? 0;
       let speedX = velocity[at] ?? 0;
       let speedY = velocity[at + 1] ?? 0;
       let speedZ = velocity[at + 2] ?? 0;
 
-      let forceX = (targetX - positionX) * STIFFNESS - speedX * DAMPING;
-      let forceY = (targetY - positionY) * STIFFNESS - speedY * DAMPING;
-      let forceZ = (targetZ - positionZ) * STIFFNESS - speedZ * DAMPING;
+      let forceX = -offsetX * STIFFNESS - speedX * DAMPING;
+      let forceY = -offsetY * STIFFNESS - speedY * DAMPING;
+      let forceZ = -offsetZ * STIFFNESS - speedZ * DAMPING;
 
       // Is the pointer over where this glyph belongs? Then it is over that figure.
       const figure = body === ASTRONAUT || body === DOG;
@@ -819,12 +796,12 @@ export class CrewScene {
 
       let warmth = (heat[i] ?? 0) * cool;
       if (figure && strength > 0.01) {
-        const dx = positionX - pointerX;
-        const dy = positionY - pointerY;
+        const dx = targetX + offsetX - pointerX;
+        const dy = targetY + offsetY - pointerY;
         const distance = Math.hypot(dx, dy);
         if (distance < PUSH_RADIUS) {
           const falloff = (1 - distance / PUSH_RADIUS) ** 2 * strength;
-          const away = PUSH_FORCE * falloff / Math.max(distance, 0.4);
+          const away = (PUSH_FORCE * falloff) / Math.max(distance, 0.4);
           forceX += dx * away + windX * falloff * DRAG_GAIN;
           forceY += dy * away + windY * falloff * DRAG_GAIN;
           forceZ += (seed - 0.5) * PUSH_FORCE * falloff * 0.5;
@@ -836,13 +813,12 @@ export class CrewScene {
       speedX += forceX * dt;
       speedY += forceY * dt;
       speedZ += forceZ * dt;
-      positionX += speedX * dt;
-      positionY += speedY * dt;
-      positionZ += speedZ * dt;
-
-      position[at] = positionX;
-      position[at + 1] = positionY;
-      position[at + 2] = positionZ;
+      displacement[at] = offsetX + speedX * dt;
+      displacement[at + 1] = offsetY + speedY * dt;
+      displacement[at + 2] = offsetZ + speedZ * dt;
+      position[at] = targetX + displacement[at];
+      position[at + 1] = targetY + displacement[at + 1];
+      position[at + 2] = targetZ + displacement[at + 2];
       velocity[at] = speedX;
       velocity[at + 1] = speedY;
       velocity[at + 2] = speedZ;
