@@ -42,8 +42,8 @@ Portfólio pessoal de José Mota, público e sem contas de utilizador.
 
 - Comentários em inglês, em frases simples, são a convenção do repositório. Não são um achado.
 - Identificadores e texto do site em inglês.
-- O repositório não tem testes automáticos. A falta de testes não é um achado; um comportamento
-  errado é.
+- Os únicos testes automáticos (`tests/pages.spec.ts`, Playwright) abrem as cinco páginas e viram de
+  uma para a outra. A falta de mais testes não é um achado; um comportamento errado é.
 - A formatação com o Prettier não é verificada e os ficheiros existentes divergem dela. Não reportar
   formatação.
 - As dependências têm versões exatas no `package.json`.
@@ -74,5 +74,7 @@ Correr por esta ordem, um de cada vez:
 4. `bun run build` — `next build` e `next start` partilham a pasta `.next`: parar primeiro o
    servidor de produção local e voltar a arrancá-lo depois. O `next dev` usa `.next/dev` e pode
    ficar a correr. A build já não corre o lint, por isso o passo 1 é o único que o faz.
+5. `bun run test` — corre sobre a build do passo 4, com um servidor próprio na porta 3100.
 
-Não há suite de testes nem formatadores para correr.
+O GitHub corre os mesmos checks a cada push (`.github/workflows/checks.yml`). Não há formatadores
+para correr.

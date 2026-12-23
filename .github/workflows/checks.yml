@@ -1,0 +1,51 @@
+name: Checks
+
+# Every push, to any branch. A pull request shows the checks of its last commit.
+on: push
+
+# A newer push to the same branch makes the checks of the one before it pointless.
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      NEXT_TELEMETRY_DISABLED: 1
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.5.0
+      - run: bun install --frozen-lockfile
+
+      - name: Lint
+        run: bun run lint
+      - name: Unused code
+        run: bun run knip
+      # Before the types: the build writes the ones for the site's routes.
+      - name: Build
+        run: bun run build
+      - name: Types
+        run: bun run tsc
+
+      - name: Browser for the tests
+        run: bunx playwright install --with-deps chromium
+      - name: Tests
+        run: bun run test
+      - name: Keep the trace of a failed test
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results
+          path: test-results
+          if-no-files-found: ignore
+          retention-days: 7
