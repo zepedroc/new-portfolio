@@ -76,6 +76,7 @@ export const MISSIONS: readonly Mission[] = [
       'GraphQL',
       'DatoCMS',
       'React.js',
+      'JavaScript',
       'TypeScript',
       'SASS',
       'SAPUI5',

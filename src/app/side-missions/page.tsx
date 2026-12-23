@@ -81,7 +81,10 @@ export default async function SideMissionsPage() {
                     <span className="log-label">Footage pending</span>
                   </div>
                 )}
-                <figcaption className="text-3xl font-thin tracking-tight text-foreground mt-5">{pursuit.name}</figcaption>
+                <figcaption className="mt-5">
+                  <p className="text-3xl font-thin tracking-tight text-foreground">{pursuit.name}</p>
+                  <p className="text-muted-foreground font-light leading-relaxed mt-2">{pursuit.detail}</p>
+                </figcaption>
               </figure>
             ))}
           </div>

@@ -23,7 +23,7 @@ const jetBrainsMono = JetBrains_Mono({
 });
 
 const DESCRIPTION =
-  'José Mota, software developer in Vila Real, Portugal: his missions so far, an assistant to ask about his work, and a way to reach him.';
+  'José Mota, software developer in Vila Real, Portugal: his missions so far, his side missions, an assistant to ask about him, and a way to reach him.';
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),

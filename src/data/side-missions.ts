@@ -32,7 +32,7 @@ export const SIDE_MISSIONS: readonly SideMission[] = [
     kind: 'Open source',
     when: 'Since Nov 2026',
     summary:
-      'An open catalogue of open mathematical problems, each stated as a Lean 4 theorem with a hole in it for AI agents to fill: a proof checker, not a person, decides what counts. Contributed through agents that take a problem, break it into smaller steps when it will not fall in one go, and send each proof as a pull request for the project to compile and audit. So far, {merged} have been merged: steps of problems about graphs, integer sequences and groups.',
+      'An open catalogue of open mathematical problems, each stated as a Lean 4 theorem with a hole in it for AI agents to fill: a proof checker, not a person, decides what counts. Contributed through agents that take a problem, break it into smaller steps when it will not fall in one go, and send each proof as a pull request for the project to compile and audit. So far, {merged} have been merged: steps of problems about graphs, integer sequences, groups and geometry, some of them posed by Paul Erdős.',
     merged: { repo: 'lefttosolve2/open-math-agents', author: 'zepedroc', atLeast: 36 },
     stack: ['Lean 4', 'Codex'],
     links: [
@@ -48,6 +48,11 @@ export const SIDE_MISSIONS: readonly SideMission[] = [
 export interface Pursuit {
   name: string;
   /**
+   * A line about it, written as the summaries are. Dates are given as years, not as "ten years
+   * ago", which would go out of date.
+   */
+  detail: string;
+  /**
    * A short clip, under /public, the still shown before it plays, and its width over its height:
    * the clips stand in a row at one height, each as wide as its own shape asks. Null until there
    * is one.
@@ -57,7 +62,19 @@ export interface Pursuit {
 
 /** Time off the ground, and off the keyboard. */
 export const PURSUITS: readonly Pursuit[] = [
-  { name: 'Skydiving', footage: { src: '/assets/skydiving.mp4', poster: '/assets/skydiving.jpg', ratio: 16 / 9 } },
-  { name: 'Climbing', footage: { src: '/assets/climbing.mp4', poster: '/assets/climbing.jpg', ratio: 1 } },
-  { name: 'Bat handling', footage: { src: '/assets/bat-handling.mp4', poster: '/assets/bat-handling.jpg', ratio: 368 / 496 } },
+  {
+    name: 'Skydiving',
+    detail: 'Two courses at Skydive Maia, around 2016: static line first, then freefall.',
+    footage: { src: '/assets/skydiving.mp4', poster: '/assets/skydiving.jpg', ratio: 16 / 9 },
+  },
+  {
+    name: 'Climbing',
+    detail: 'On indoor walls, since mid-2025.',
+    footage: { src: '/assets/climbing.mp4', poster: '/assets/climbing.jpg', ratio: 1 },
+  },
+  {
+    name: 'Bat handling',
+    detail: 'The flying kind. Now and then, as a volunteer.',
+    footage: { src: '/assets/bat-handling.mp4', poster: '/assets/bat-handling.jpg', ratio: 368 / 496 },
+  },
 ];

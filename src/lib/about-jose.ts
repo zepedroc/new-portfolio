@@ -61,10 +61,13 @@ export function aboutJose(now: Date, sides: readonly SideMission[]): string {
 A fullstack developer based in Vila Real, Portugal, with ${years} years of experience in the JavaScript ecosystem. He is comfortable working with React, Node.js, Redux, and TypeScript, and has hands-on experience with technologies like Next.js, NestJS, MongoDB, CSS, SASS, GraphQL, and Tailwind. He is always curious about new frameworks and technologies and is open to remote roles and hybrid opportunities in Porto.
 
 Professional Skills:
-- JavaScript (${years} years), ReactJS (${years}), CSS (${years}), NodeJS (7), TypeScript (${yearsSince(TYPESCRIPT_SINCE, today)}), MongoDB (6), Redux (5), SASS (5), NextJS (3), NestJS (3), GraphQL (3), Tailwind (2), SQL (1), Laravel and PHP (${yearsSince(LARAVEL_SINCE, today)}, since ${monthLabel(LARAVEL_SINCE)})
+- JavaScript (${years} years), ReactJS (${years}), CSS (${years}), NodeJS (7), TypeScript (${yearsSince(TYPESCRIPT_SINCE, today)}), MongoDB (6), Redux (5), SASS (5), NextJS (3), NestJS (3), GraphQL (3), Tailwind (3), SQL (1), Laravel and PHP (${yearsSince(LARAVEL_SINCE, today)}, since ${monthLabel(LARAVEL_SINCE)})
 
 Education:
 - Computer Engineering, ISEP, 2015–2018
+
+Languages he speaks:
+- Portuguese and English, both well, and a little Spanish
 
 Work Experience, the latest first. Each job is a numbered mission on the experience page:
 ${MISSIONS.map((mission) => missionBrief(mission, today)).join('\n')}
@@ -74,10 +77,11 @@ ${sides.map((side) => sideMissionBrief(side, sides)).join('\n')}
 
 Interests:
 - Artificial Intelligence, Productivity
-- Off duty: ${new Intl.ListFormat('en-GB', { type: 'conjunction' }).format(PURSUITS.map((pursuit) => pursuit.name.toLowerCase()))}
+
+Off duty, his hobbies. They are on the side missions page, each with a short clip to play:
+${PURSUITS.map((pursuit) => `- ${pursuit.name}: ${pursuit.detail}`).join('\n')}
 
 Contact Info:
-- Phone: +351 916 531 756
 - Email: zepedrocm@hotmail.com
 - LinkedIn: https://www.linkedin.com/in/josé-pedro-mota-7395a6191/
 - GitHub: https://github.com/zepedroc
