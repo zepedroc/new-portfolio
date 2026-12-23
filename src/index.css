@@ -188,7 +188,10 @@
   background-image:
     linear-gradient(hsl(0 0% 100% / 0.02) 1px, transparent 1px),
     linear-gradient(90deg, hsl(0 0% 100% / 0.02) 1px, transparent 1px);
-  background-size: 50px 50px;
+  /* Said once for each of the two: the photograph of a turning page loses the second otherwise. */
+  background-size:
+    50px 50px,
+    50px 50px;
 }
 
 @utility scan-line {
