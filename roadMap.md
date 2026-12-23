@@ -12,4 +12,4 @@
 
 # Future Improvements
 
-- Automated tests in the repository, run on every push
+- Tests of what a visitor does on a page: the chat, the contact form, the clips. The ones there are open the five pages and turn them (`tests/pages.spec.ts`)

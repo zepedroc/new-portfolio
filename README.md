@@ -101,6 +101,18 @@ bun run lint
 bun run tsc
 ```
 
+### Tests
+
+```bash
+bunx playwright install chromium # once
+bun run build
+bun run test
+```
+
+They open every page of the built site in a browser and turn from each to the next (`tests/pages.spec.ts`). They start a server of their own on port 3100, and need no key.
+
+GitHub runs the lint, `knip`, the build, the types and the tests on every push (`.github/workflows/checks.yml`).
+
 ## Scripts
 
 - **dev**: `next dev --turbo`
@@ -109,3 +121,4 @@ bun run tsc
 - **lint**: `eslint .`
 - **tsc**: `tsc`
 - **knip**: `knip`
+- **test**: `playwright test`

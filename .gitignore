@@ -29,6 +29,10 @@ dist-ssr
 .next
 next-env.d.ts
 
+# Left by the tests
+test-results
+playwright-report
+
 # Reports left by review tools
 .claude/tmp
 .vercel

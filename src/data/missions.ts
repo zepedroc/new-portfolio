@@ -37,7 +37,7 @@ export const MISSIONS: readonly Mission[] = [
       {
         when: 'Apr 2026 – Present',
         text: "GIS 2.0 for Saúde+: fullstack across a health insurance management platform, Laravel on the server and React on the client. A bit of everything: beneficiaries and their eligibility, policies, treatment guides, providers' invoices, and the tests around them",
-        stack: ['Laravel', 'PHP', 'React.js', 'TypeScript', 'Vite', 'TanStack Query', 'Tailwind CSS', 'Vitest', 'Pest', 'AWS'],
+        stack: ['Laravel', 'PHP', 'React.js', 'TypeScript', 'Vite', 'TanStack Query', 'Tailwind CSS', 'Vitest', 'Pest', 'AWS', 'Claude'],
       },
       {
         when: 'Jul 2025 – Apr 2026',
@@ -69,6 +69,7 @@ export const MISSIONS: readonly Mission[] = [
       'Vitest',
       'Pest',
       'AWS',
+      'Claude',
       'Next.js',
       'NestJS',
       'MongoDB',
