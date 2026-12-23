@@ -11,9 +11,19 @@ Portfólio pessoal de José Mota, público e sem contas de utilizador.
   (`reactCompiler` no `next.config.js`), TypeScript 6, Tailwind CSS v4, gerido com bun
   (`bun.lockb` é o único lockfile). Deploy na Vercel. Não há base de dados, autenticação nem
   backend próprio.
-- **Páginas:** Home, Experience, Chat e Contact. A passagem entre elas é uma página a virar
+- **Páginas:** Home, Experience, Side missions, Chat e Contact, por esta ordem
+  (`src/components/page-turn/context.ts`). A passagem entre elas é uma página a virar
   (`src/components/page-turn/`), que fotografa a página atual para um canvas WebGL e se apoia em
-  dois contextos internos do router do Next.
+  dois contextos internos do router do Next. Uma página nova entra também em `src/app/sitemap.ts` e
+  em `src/lib/mission-control.ts`, para o assistente poder dar o link.
+- **Side missions:** o trabalho open source e os hobbies, com os dados em `src/data/side-missions.ts`.
+  - O número de pull requests integrados no Left to Solve é contado no GitHub, no servidor
+    (`src/lib/side-missions.ts`), e guardado durante uma hora. O `GITHUB_TOKEN` é opcional. Quando o
+    GitHub não responde, a página lança um erro de propósito, para o Next manter a versão anterior;
+    a build, o `next dev` e o chat usam o último número escrito nos dados.
+  - Os clips dos hobbies (`src/components/side/Footage.tsx`) só recebem o `src` quando o visitante
+    carrega neles. É por desenho: a fotografia da página a virar espera por todos os vídeos que
+    tenham endereço, e um que ninguém abriu nunca chegaria a carregar.
 - **AI:** AI SDK 7 (`ai`, `@ai-sdk/react`; pede Node.js 22 ou mais recente) através do Vercel AI
   Gateway. O modelo e o modelo de reserva estão em `src/lib/ai.ts`; são modelos gratuitos, com
   poucos pedidos por minuto. O `zod` está nas dependências porque o SDK o pede; o código do site
@@ -22,8 +32,9 @@ Portfólio pessoal de José Mota, público e sem contas de utilizador.
     no servidor: o browser mostra um link por baixo da resposta e nada abre até o visitante o seguir.
   - `/api/contact/draft` e `/api/contact/draft/improve`: `generateText` para o rascunho da mensagem
     e a sua revisão. O email do visitante nunca é enviado ao modelo.
-  - O que o assistente sabe sobre o José é gerado de `src/data/missions.ts` por
-    `src/lib/about-jose.ts`, para que o chat e a página Experience não se contradigam.
+  - O que o assistente sabe sobre o José é montado por `src/lib/about-jose.ts`. Os empregos vêm de
+    `src/data/missions.ts` e o open source e os hobbies de `src/data/side-missions.ts`, para que o
+    chat não contradiga as páginas Experience e Side missions.
 - **Contacto:** o formulário é enviado para o Formspree a partir do browser.
 - As três rotas de API são públicas por desenho.
 
