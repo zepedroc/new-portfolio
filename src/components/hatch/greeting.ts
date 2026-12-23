@@ -1,6 +1,6 @@
 import { type CrewMask, GLYPHS, RIG, loadMask, randomFrom } from '@/components/crew/crew-model';
 
-const SOURCE = 'https://github.com/zepedroc/new-portfolio';
+import { SOURCE_URL } from '@/lib/site-url';
 
 /** How wide the crew is drawn, in characters: narrow enough for a console docked to the side. */
 const COLUMNS = 52;
@@ -111,7 +111,7 @@ export async function greet(): Promise<void> {
   }
   write('MISSION LOG · ENTRY 00\n', styles.label);
   write('You found the service hatch.\n', styles.title);
-  write(`\nSource   ${SOURCE}\nContact  ${window.location.origin}/contact`, styles.plain);
+  write(`\nSource   ${SOURCE_URL}\nContact  ${window.location.origin}/contact`, styles.plain);
 
   console.log(format, ...used);
 }

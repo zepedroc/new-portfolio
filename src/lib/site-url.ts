@@ -8,3 +8,6 @@
 const productionHost = process.env.VERCEL_PROJECT_PRODUCTION_URL;
 
 export const SITE_URL = productionHost ? `https://${productionHost}` : 'http://localhost:3000';
+
+/** Where the source of the site is, for whoever asks how it was made. */
+export const SOURCE_URL = 'https://github.com/zepedroc/new-portfolio';
