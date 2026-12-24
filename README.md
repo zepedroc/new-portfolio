@@ -44,7 +44,7 @@ flowchart TB
 - **UI Components**: shadcn/ui (the button)
 - **Icons**: lucide-react, react-icons
 - **Graphics**: three.js for the page turn and the crew on the home page, modern-screenshot to photograph the page being turned
-- **AI**: Vercel AI SDK (`ai`) through the Vercel AI Gateway, with one model for everything, named in `src/lib/ai.ts`
+- **AI**: Vercel AI SDK (`ai`) through the Vercel AI Gateway, with one model for everything and two in reserve, named in `src/lib/ai.ts`
   - **Chat**: server route at `/api/chat`
   - **Contact Form AI**: server routes at `/api/contact/draft` and `/api/contact/draft/improve`
 - **Form Handling**: Formspree for form submission
