@@ -25,8 +25,9 @@ Portfólio pessoal de José Mota, público e sem contas de utilizador.
     carrega neles. É por desenho: a fotografia da página a virar espera por todos os vídeos que
     tenham endereço, e um que ninguém abriu nunca chegaria a carregar.
 - **AI:** AI SDK 7 (`ai`, `@ai-sdk/react`; pede Node.js 22 ou mais recente) através do Vercel AI
-  Gateway. O modelo e o modelo de reserva estão em `src/lib/ai.ts`; são modelos gratuitos, com
-  poucos pedidos por minuto. O `zod` está nas dependências porque o SDK o pede; o código do site
+  Gateway. O modelo e os dois de reserva estão em `src/lib/ai.ts`. Os dois primeiros são pagos com
+  o crédito mensal da Vercel e não treinam com as conversas. O último é gratuito e pode treinar com
+  elas: está em último lugar de propósito. Todos têm um limite de pedidos. O `zod` está nas dependências porque o SDK o pede; o código do site
   não o importa.
   - `/api/chat`: `streamText` com duas ferramentas (`link_to_page`, `draft_message`) que não correm
     no servidor: o browser mostra um link por baixo da resposta e nada abre até o visitante o seguir.

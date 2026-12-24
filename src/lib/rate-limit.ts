@@ -1,7 +1,7 @@
 /**
  * How many model calls one visitor may make in a minute, across the chat and the contact drafts.
- * The models are free and answer only a few requests a minute for the whole site: without a
- * limit, one script could use them up and leave every other visitor with no answer.
+ * The models are paid from a small monthly credit and limited in requests, for the whole site:
+ * without a limit, one script could use them up and leave every other visitor with no answer.
  *
  * The count is kept in the memory of the server instance that answers, so it is a brake on one
  * visitor hammering the site, not an exact quota.
