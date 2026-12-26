@@ -49,7 +49,9 @@ test('manual contact remains available when AI drafting fails', async ({ page })
   const message = page.getByLabel('Message', { exact: true });
   await message.fill('My own message');
   await page.getByRole('button', { name: 'Draft with AI' }).click();
-  await expect(page.getByRole('alert')).toHaveText('A draft could not be written just now. Please try again.');
+  await expect(page.locator('form.transmission').getByRole('alert')).toHaveText(
+    'A draft could not be written just now. Please try again.',
+  );
   await expect(message).toHaveValue('My own message');
   await expect(message).toBeEditable();
   await expect(page.getByRole('button', { name: 'Send transmission' })).toBeEnabled();
