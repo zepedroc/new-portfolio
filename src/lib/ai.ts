@@ -5,9 +5,10 @@
 export const MODEL = 'meta/muse-ember';
 
 /**
- * Sent with every call: the models the gateway turns to, in this order, when the one before
- * cannot answer. Each one takes only five requests a minute from the whole site. The first two are
- * paid from the credit Vercel gives each month, and do not train on what visitors write. The last
- * is free, but its maker may train on what it is sent: keep it last.
+ * Sent with every call. `models` is what the gateway turns to when the first model cannot answer.
+ * `disallowPromptTraining` keeps what visitors write away from anyone who would train on it: the
+ * gateway refuses such a provider, for the reserve too. Both models are paid from the credit
+ * Vercel gives each month, and each takes only five requests a minute from the whole site. When
+ * neither can answer there is no reply, but the contact form still sends what the visitor writes.
  */
-export const MODEL_OPTIONS = { gateway: { models: ['mistral/mistral-5-nano', 'reflection/beam-contributor'] } };
+export const MODEL_OPTIONS = { gateway: { models: ['mistral/mistral-5-nano'], disallowPromptTraining: true } };
