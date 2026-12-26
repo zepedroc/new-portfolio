@@ -44,9 +44,9 @@ flowchart TB
 - **UI Components**: shadcn/ui (the button)
 - **Icons**: lucide-react, react-icons
 - **Graphics**: three.js for the page turn and the crew on the home page, modern-screenshot to photograph the page being turned
-- **AI**: Vercel AI SDK (`ai`) through the Vercel AI Gateway, with one primary model and feature-specific fallbacks, named in `src/lib/ai.ts`
+- **AI**: Vercel AI SDK (`ai`) through the Vercel AI Gateway, with one model for everything and one in reserve, named in `src/lib/ai.ts`. Every call asks the gateway to refuse providers that train on prompts
   - **Chat**: server route at `/api/chat`
-  - **Contact Form AI**: server routes at `/api/contact/draft` and `/api/contact/draft/improve`; both use Mistral 5 Nano as the only fallback behind Muse Ember and disallow prompt training per request. If neither can answer, the visitor can still write and send their message manually. Chat retains its existing fallback chain.
+  - **Contact Form AI**: server routes at `/api/contact/draft` and `/api/contact/draft/improve`
 - **Form Handling**: Formspree for form submission
 - **Content**: react-markdown with remark-gfm for markdown rendering
 - **Analytics**: `@vercel/analytics`
@@ -109,7 +109,7 @@ bun run build
 bun run test
 ```
 
-They open every page of the built site in a browser and turn from each to the next (`tests/pages.spec.ts`). Contact tests verify the draft routing with a stubbed model and the manual form after a failed draft (`tests/contact-draft.spec.ts`). They start a server of their own on port 3100, and need no key.
+They open every page of the built site in a browser and turn from each to the next (`tests/pages.spec.ts`). They also check, with a stand-in for the model, what the AI routes ask of the gateway, and that the contact form still works when no draft can be written (`tests/ai.spec.ts`). They start a server of their own on port 3100, and need no key.
 
 GitHub runs the lint, `knip`, the build, the types and the tests on every push (`.github/workflows/checks.yml`).
 

@@ -25,10 +25,11 @@ Portfólio pessoal de José Mota, público e sem contas de utilizador.
     carrega neles. É por desenho: a fotografia da página a virar espera por todos os vídeos que
     tenham endereço, e um que ninguém abriu nunca chegaria a carregar.
 - **AI:** AI SDK 7 (`ai`, `@ai-sdk/react`; pede Node.js 22 ou mais recente) através do Vercel AI
-  Gateway. O modelo e os dois de reserva estão em `src/lib/ai.ts`. Os dois primeiros são pagos com
-  o crédito mensal da Vercel e não treinam com as conversas. O último é gratuito e pode treinar com
-  elas: está em último lugar de propósito. Todos têm um limite de pedidos. O `zod` está nas dependências porque o SDK o pede; o código do site
-  não o importa.
+  Gateway. O modelo e o de reserva estão em `src/lib/ai.ts`. São pagos com o crédito mensal da
+  Vercel e têm um limite de pedidos. Todas as chamadas levam `disallowPromptTraining`: o gateway
+  recusa quem treina com o que recebe. Não há uma última reserva gratuita, de propósito: quando
+  nenhum dos dois responde, o chat e os rascunhos falham. O `zod` está nas dependências porque o
+  SDK o pede; o código do site não o importa.
   - `/api/chat`: `streamText` com duas ferramentas (`link_to_page`, `draft_message`) que não correm
     no servidor: o browser mostra um link por baixo da resposta e nada abre até o visitante o seguir.
   - `/api/contact/draft` e `/api/contact/draft/improve`: `generateText` para o rascunho da mensagem
@@ -43,8 +44,10 @@ Portfólio pessoal de José Mota, público e sem contas de utilizador.
 
 - Comentários em inglês, em frases simples, são a convenção do repositório. Não são um achado.
 - Identificadores e texto do site em inglês.
-- Os únicos testes automáticos (`tests/pages.spec.ts`, Playwright) abrem as cinco páginas e viram de
-  uma para a outra. A falta de mais testes não é um achado; um comportamento errado é.
+- Há poucos testes automáticos (Playwright). `tests/pages.spec.ts` abre as cinco páginas e vira de uma
+  para a outra. `tests/ai.spec.ts` verifica, com um modelo a fingir, o que as três rotas de AI pedem
+  ao gateway, e que o formulário de contacto funciona sem rascunho. A falta de mais testes não é um
+  achado; um comportamento errado é.
 - A formatação com o Prettier não é verificada e os ficheiros existentes divergem dela. Não reportar
   formatação.
 - As dependências têm versões exatas no `package.json`.

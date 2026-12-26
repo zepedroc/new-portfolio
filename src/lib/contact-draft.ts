@@ -1,6 +1,6 @@
 import { generateText } from 'ai';
 
-import { CONTACT_MODEL_OPTIONS, MODEL } from '@/lib/ai';
+import { MODEL, MODEL_OPTIONS } from '@/lib/ai';
 import { CONTACT_LIMITS } from '@/lib/contact-limits';
 
 /**
@@ -51,25 +51,12 @@ ${comment}
 
 Return only the improved message.`;
 
-type DraftGenerator = (options: {
-  model: typeof MODEL;
-  providerOptions: typeof CONTACT_MODEL_OPTIONS;
-  instructions: string;
-  prompt: string;
-  maxOutputTokens: number;
-  abortSignal: AbortSignal;
-}) => Promise<{ text: string }>;
-
 /** Ask the model for a draft and answer the form with it, or with why there is none. */
-export async function draftResponse(
-  prompt: string,
-  abortSignal: AbortSignal,
-  generate: DraftGenerator = generateText,
-): Promise<Response> {
+export async function draftResponse(prompt: string, abortSignal: AbortSignal): Promise<Response> {
   try {
-    const { text } = await generate({
+    const { text } = await generateText({
       model: MODEL,
-      providerOptions: CONTACT_MODEL_OPTIONS,
+      providerOptions: MODEL_OPTIONS,
       instructions: INSTRUCTIONS,
       prompt,
       maxOutputTokens: MAX_OUTPUT_TOKENS,
