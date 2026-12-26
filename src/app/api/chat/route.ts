@@ -1,5 +1,6 @@
 import {
   type UIMessage,
+  type UIMessageChunk,
   convertToModelMessages,
   createUIMessageStreamResponse,
   jsonSchema,
@@ -11,7 +12,7 @@ import {
 
 import { MISSIONS } from '@/data/missions';
 import { aboutJose } from '@/lib/about-jose';
-import { MODEL, MODEL_OPTIONS } from '@/lib/ai';
+import { MAX_OUTPUT_TOKENS, MODEL, MODEL_OPTIONS, REASONING } from '@/lib/ai';
 import {
   CHAT_QUESTION_MAX_LENGTH,
   CONTROL_PAGES,
@@ -100,8 +101,28 @@ What you are here for:
 
 /** How much of the conversation goes to the model: the latest messages, as many as this. */
 const HISTORY_LIMIT = 30;
-/** Room for the answer: enough for a reply and a drafted message, with the model's reasoning. */
-const MAX_OUTPUT_TOKENS = 2000;
+
+/**
+ * An answer that ends with nothing in it, neither words nor a link, ends as an error instead. The
+ * chat then says that the signal was lost, and the visitor can ask again.
+ */
+function emptyIsAnError(): TransformStream<UIMessageChunk, UIMessageChunk> {
+  let answered = false;
+  return new TransformStream({
+    transform(chunk, controller) {
+      if (chunk.type === 'text-delta' && chunk.delta.trim()) answered = true;
+      if (chunk.type === 'tool-input-available') answered = true;
+      // An error or a stop by the visitor has already said how the answer ended.
+      if (chunk.type === 'error' || chunk.type === 'abort') answered = true;
+      if (chunk.type === 'finish' && !answered) {
+        console.error('Chat error: the model gave an empty answer.', chunk.finishReason);
+        controller.enqueue({ type: 'error', errorText: 'The model gave an empty answer.' });
+        return;
+      }
+      controller.enqueue(chunk);
+    },
+  });
+}
 
 const badRequest = (error: string, status = 400) => Response.json({ error }, { status });
 
@@ -140,10 +161,12 @@ export async function POST(req: Request): Promise<Response> {
     instructions: `${VOICE}\n\n${aboutJose(new Date(), await sideMissions('last-written'))}${SITE_GUIDE}`,
     messages: await convertToModelMessages(recent),
     tools,
+    reasoning: REASONING,
     maxOutputTokens: MAX_OUTPUT_TOKENS,
     abortSignal: req.signal,
   });
 
   // The model's reasoning stays here: the page does not show it, and it quotes these instructions.
-  return createUIMessageStreamResponse({ stream: toUIMessageStream({ stream: result.stream, sendReasoning: false }) });
+  const stream = toUIMessageStream({ stream: result.stream, sendReasoning: false }).pipeThrough(emptyIsAnError());
+  return createUIMessageStreamResponse({ stream });
 }

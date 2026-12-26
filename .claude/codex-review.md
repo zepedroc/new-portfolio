@@ -28,7 +28,9 @@ Portfólio pessoal de José Mota, público e sem contas de utilizador.
   Gateway. O modelo e o de reserva estão em `src/lib/ai.ts`. São pagos com o crédito mensal da
   Vercel e têm um limite de pedidos. Todas as chamadas levam `disallowPromptTraining`: o gateway
   recusa quem treina com o que recebe. Não há uma última reserva gratuita, de propósito: quando
-  nenhum dos dois responde, o chat e os rascunhos falham. O `zod` está nas dependências porque o
+  nenhum dos dois responde, o chat e os rascunhos falham. O raciocínio do modelo conta para o limite
+  de tokens e por isso é pedido baixo (`REASONING`); uma resposta vazia do chat é enviada como erro,
+  para a página dizer que o sinal se perdeu. O `zod` está nas dependências porque o
   SDK o pede; o código do site não o importa.
   - `/api/chat`: `streamText` com duas ferramentas (`link_to_page`, `draft_message`) que não correm
     no servidor: o browser mostra um link por baixo da resposta e nada abre até o visitante o seguir.
