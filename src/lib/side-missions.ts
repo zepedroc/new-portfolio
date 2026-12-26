@@ -1,4 +1,4 @@
-import { PHASE_PRODUCTION_BUILD } from 'next/constants';
+import { PHASE_PRODUCTION_BUILD } from 'next/constants.js';
 
 import { SIDE_MISSIONS, type SideMission } from '@/data/side-missions';
 
