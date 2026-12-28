@@ -54,7 +54,7 @@ function Trajectory({ now, current }: { now: string; current: string | null }) {
       <div className="trajectory-track" />
       {years.map((year) => (
         <span key={year} className="trajectory-year" style={{ left: `${percent(year * 12)}%` }}>
-          {year}
+          <span className="trajectory-year-name">{year}</span>
         </span>
       ))}
       {legs.map(({ mission, inside, left, width }) => (

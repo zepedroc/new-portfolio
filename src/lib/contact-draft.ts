@@ -51,7 +51,7 @@ Return only the improved message.`;
 /** Ask the model for a draft and answer the form with it, or with why there is none. */
 export async function draftResponse(prompt: string, abortSignal: AbortSignal): Promise<Response> {
   try {
-    const { text } = await generateText({
+    const { text, finishReason } = await generateText({
       model: MODEL,
       providerOptions: MODEL_OPTIONS,
       instructions: INSTRUCTIONS,
@@ -62,6 +62,10 @@ export async function draftResponse(prompt: string, abortSignal: AbortSignal): P
     });
     const draft = text.trim();
     if (!draft) return Response.json({ error: 'The model returned an empty draft.' }, { status: 502 });
+    // Out of tokens, the model stops where it is, and the visitor could send half a message.
+    if (finishReason === 'length') {
+      return Response.json({ error: 'The model did not finish the draft.' }, { status: 502 });
+    }
     if (draft.length > CONTACT_LIMITS.message) {
       return Response.json({ error: 'The model returned too long a draft.' }, { status: 502 });
     }

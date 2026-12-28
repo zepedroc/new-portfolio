@@ -3,10 +3,21 @@
 import { type ChangeEvent, type FormEvent, useEffect, useState } from 'react';
 
 import { ArrowUpRight, Loader2, Mail, Send, Sparkles, Wand2 } from 'lucide-react';
+import { flushSync } from 'react-dom';
 import { FaGithub, FaLinkedin } from 'react-icons/fa';
 
+import {
+  type ContactForm,
+  contactSent,
+  contactSession,
+  openContact,
+  placeDraft,
+  putBack,
+  updateContact,
+  useContactSession,
+} from '@/components/contact/session';
+
 import { CONTACT_LIMITS } from '@/lib/contact-limits';
-import { takeArrival, waitingArrival } from '@/lib/mission-control';
 import { useClock } from '@/lib/use-clock';
 
 const CHANNELS = [
@@ -19,8 +30,6 @@ const CHANNELS = [
   { name: 'GitHub', detail: 'View my code', url: 'https://github.com/zepedroc', icon: FaGithub },
   { name: 'Email', detail: 'zepedrocm@hotmail.com', url: 'mailto:zepedrocm@hotmail.com', icon: Mail },
 ];
-
-const EMPTY_FORM = { name: '', email: '', subject: '', message: '' };
 
 /** Something the visitor can act on: the reason a draft route gave for saying no. */
 class DraftRefused extends Error {}
@@ -52,75 +61,68 @@ function BaseClock() {
   return <span className="tabular-nums">{time ?? '--:--'}</span>;
 }
 
-/** The message the chat wrote for the visitor it has just sent here, if it did. */
-const draftFromChat = () => {
-  const arrival = waitingArrival();
-  return arrival?.message ? { subject: arrival.subject ?? '', message: arrival.message } : null;
-};
+/** The form with its fields trimmed: one with nothing but spaces in it is an empty one. */
+const trimmed = (form: ContactForm): ContactForm => ({
+  name: form.name.trim(),
+  email: form.email.trim(),
+  subject: form.subject.trim(),
+  message: form.message.trim(),
+});
 
 export default function ContactPage() {
-  // Read as the page is first drawn, so that the form is never seen without it. There is nothing
-  // waiting when the page comes from the server: only a link in the chat leaves something.
-  const [drafted] = useState(draftFromChat);
-  const [form, setForm] = useState(drafted ? { ...EMPTY_FORM, ...drafted } : EMPTY_FORM);
-  const [isSending, setIsSending] = useState(false);
-  const [isDrafting, setIsDrafting] = useState(false);
-  const [isRevising, setIsRevising] = useState(false);
-  const [revision, setRevision] = useState('');
-  const [hasDraft, setHasDraft] = useState(drafted !== null);
-  /** Who the last message was from, once it has gone. */
-  const [sent, setSent] = useState<{ name: string; email: string } | null>(null);
-  const [notice, setNotice] = useState<{ kind: 'info' | 'error'; text: string; undo?: string } | null>(
-    drafted && { kind: 'info', text: 'Drafted by mission control. Add your name and email, change what you like, and send.' },
-  );
-  /** The last message the model wrote here: a draft over it replaces nothing of the visitor's. */
-  const [lastDraft, setLastDraft] = useState(drafted?.message ?? '');
-  /** One request at a time: a draft, a revision and the message itself must not cross. */
-  const busy = isSending || isDrafting || isRevising;
+  // Before the page is first drawn, so that the form is never seen without what the chat wrote.
+  useState(openContact);
+  const { form, revision, busy, hasDraft, replaced, notice, sent } = useContactSession();
+  const isSending = busy === 'sending';
+  const isDrafting = busy === 'drafting';
+  const isRevising = busy === 'revising';
 
   const formspreeFormId = process.env.NEXT_PUBLIC_FORMSPREE_FORM_ID;
   const FORMSPREE_ENDPOINT = formspreeFormId ? `https://formspree.io/f/${formspreeFormId}` : undefined;
 
-  // What was waiting is in the form now. Take it away, so that it is not there the next time.
-  useEffect(() => {
-    takeArrival();
-  }, []);
+  // The thanks are for once: the next time, the page opens on the form.
+  useEffect(() => () => updateContact({ sent: null }), []);
 
   const handleChange = (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const { name, value } = event.target;
-    setForm((current) => ({ ...current, [name]: value }));
+    updateContact({ form: { ...contactSession().form, [name]: value } });
   };
 
-  const handleSubmit = async (event: FormEvent) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
     if (busy) return;
+    const message = trimmed(form);
+    if (Object.values(message).some((value) => !value)) {
+      // To the browser, a field with only spaces in it is filled in. Emptied, it asks for it.
+      const formElement = event.currentTarget;
+      flushSync(() => updateContact({ form: message }));
+      formElement.reportValidity();
+      return;
+    }
     if (!FORMSPREE_ENDPOINT) {
       console.error('Contact form: NEXT_PUBLIC_FORMSPREE_FORM_ID was not set when the site was built.');
-      setNotice({ kind: 'error', text: 'This form cannot send messages right now. Please use one of the direct channels.' });
+      updateContact({
+        notice: { kind: 'error', text: 'This form cannot send messages right now. Please use one of the direct channels.' },
+      });
       return;
     }
 
-    setIsSending(true);
-    setNotice(null);
+    updateContact({ busy: 'sending', notice: null });
     try {
       const response = await fetch(FORMSPREE_ENDPOINT, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({ ...form, _replyto: form.email }),
+        body: JSON.stringify({ ...message, _replyto: message.email }),
       });
       if (!response.ok) throw new Error('Failed to send message');
-
-      setSent({ name: form.name, email: form.email });
-      setForm(EMPTY_FORM);
-      setHasDraft(false);
-      setLastDraft('');
-      setRevision('');
+      contactSent(form);
     } catch (error) {
       console.error('Error sending message:', error);
-      setNotice({ kind: 'error', text: 'Your message could not be sent. Please try again in a moment.' });
-    } finally {
-      setIsSending(false);
+      updateContact({
+        busy: null,
+        notice: { kind: 'error', text: 'Your message could not be sent. Please try again in a moment.' },
+      });
     }
   };
 
@@ -129,45 +131,35 @@ export default function ContactPage() {
 
   const handleDraft = async () => {
     if (!canDraft || busy) return;
-    // What the visitor wrote themselves is not lost to a draft: it can be put back.
-    const ownWords = form.message.trim() && form.message !== lastDraft ? form.message : undefined;
-    setIsDrafting(true);
-    setNotice(null);
+    updateContact({ busy: 'drafting', notice: null });
     try {
       // The email stays here: the model has no use for it.
       const draft = await requestDraft('/api/contact/draft', { name: form.name, subject: form.subject });
-      setForm((current) => ({ ...current, message: draft }));
-      setLastDraft(draft);
-      setHasDraft(true);
-      if (ownWords) setNotice({ kind: 'info', text: 'The draft took the place of your message.', undo: ownWords });
+      placeDraft(draft, form.message);
+      updateContact({ busy: null });
     } catch (error) {
       console.error('Error creating draft:', error);
-      setNotice({ kind: 'error', text: draftFailure(error, 'A draft could not be written just now. Please try again.') });
-    } finally {
-      setIsDrafting(false);
+      updateContact({
+        busy: null,
+        notice: { kind: 'error', text: draftFailure(error, 'A draft could not be written just now. Please try again.') },
+      });
     }
   };
 
   const handleRevise = async () => {
     if (!canRevise || busy) return;
-    setIsRevising(true);
-    setNotice(null);
+    updateContact({ busy: 'revising', notice: null });
     try {
       const draft = await requestDraft('/api/contact/draft/improve', { draft: form.message, comment: revision });
-      setForm((current) => ({ ...current, message: draft }));
-      setLastDraft(draft);
-      setRevision('');
+      placeDraft(draft, form.message);
+      updateContact({ busy: null, revision: '' });
     } catch (error) {
       console.error('Error improving draft:', error);
-      setNotice({ kind: 'error', text: draftFailure(error, 'The draft could not be revised just now. Please try again.') });
-    } finally {
-      setIsRevising(false);
+      updateContact({
+        busy: null,
+        notice: { kind: 'error', text: draftFailure(error, 'The draft could not be revised just now. Please try again.') },
+      });
     }
-  };
-
-  const handleUndo = (message: string) => {
-    setForm((current) => ({ ...current, message }));
-    setNotice(null);
   };
 
   return (
@@ -193,12 +185,13 @@ export default function ContactPage() {
               <p className="text-lg text-muted-foreground font-light mt-3">
                 I will reply to <span className="text-foreground">{sent.email}</span>.
               </p>
-              <button type="button" className="log-link mt-8" onClick={() => setSent(null)}>
+              <button type="button" className="log-link mt-8" onClick={() => updateContact({ sent: null })}>
                 Send another
               </button>
             </section>
           ) : (
-            <form onSubmit={handleSubmit} className="transmission">
+            // While the message is on its way its fields are locked: a change to them would be lost.
+            <form onSubmit={handleSubmit} className="transmission" data-sending={isSending ? 'true' : undefined}>
               <div className="grid sm:grid-cols-2 gap-x-8 gap-y-7">
                 <label className="log-field">
                   <span>From</span>
@@ -206,6 +199,7 @@ export default function ContactPage() {
                     name="name"
                     value={form.name}
                     onChange={handleChange}
+                    readOnly={isSending}
                     required
                     maxLength={CONTACT_LIMITS.name}
                     placeholder="Your name"
@@ -219,6 +213,7 @@ export default function ContactPage() {
                     type="email"
                     value={form.email}
                     onChange={handleChange}
+                    readOnly={isSending}
                     required
                     placeholder="your.email@example.com"
                     autoComplete="email"
@@ -232,6 +227,7 @@ export default function ContactPage() {
                   name="subject"
                   value={form.subject}
                   onChange={handleChange}
+                  readOnly={isSending}
                   required
                   maxLength={CONTACT_LIMITS.subject}
                   placeholder="What is this about?"
@@ -245,7 +241,7 @@ export default function ContactPage() {
                     type="button"
                     className="log-tool"
                     onClick={handleDraft}
-                    disabled={!canDraft || busy}
+                    disabled={!canDraft || busy !== null}
                     title={canDraft ? 'Write a first draft from the subject' : 'Fill in name, email and subject first'}
                   >
                     {isDrafting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
@@ -260,7 +256,7 @@ export default function ContactPage() {
                   required
                   maxLength={CONTACT_LIMITS.message}
                   // While the model writes, what is typed here would be lost under its answer.
-                  readOnly={isDrafting || isRevising}
+                  readOnly={busy !== null}
                   aria-busy={isDrafting || isRevising}
                   rows={7}
                   placeholder="Tell me about your project, or just say hi."
@@ -274,7 +270,8 @@ export default function ContactPage() {
                     <input
                       id="revision"
                       value={revision}
-                      onChange={(event) => setRevision(event.target.value)}
+                      onChange={(event) => updateContact({ revision: event.target.value })}
+                      readOnly={isSending || isRevising}
                       maxLength={CONTACT_LIMITS.comment}
                       onKeyDown={(event) => {
                         // Enter here revises the draft; it must not send the message.
@@ -288,7 +285,7 @@ export default function ContactPage() {
                       type="button"
                       className="console-button"
                       onClick={handleRevise}
-                      disabled={!canRevise || busy}
+                      disabled={!canRevise || busy !== null}
                       aria-label="Revise the draft"
                       title="Revise the draft"
                     >
@@ -301,18 +298,20 @@ export default function ContactPage() {
               {notice && (
                 <p className="transmission-notice" data-kind={notice.kind} role={notice.kind === 'error' ? 'alert' : 'status'}>
                   {notice.text}
-                  {notice.undo !== undefined && (
-                    <>
-                      {' '}
-                      <button type="button" className="log-link" onClick={() => handleUndo(notice.undo ?? '')}>
-                        Put your message back
-                      </button>
-                    </>
-                  )}
                 </p>
               )}
 
-              <button type="submit" className="transmission-send" disabled={busy}>
+              {/* It stays for as long as there is something to put back, however often the draft is revised. */}
+              {replaced.length > 0 && (
+                <p className="transmission-notice" role="status">
+                  The draft took the place of your message.{' '}
+                  <button type="button" className="log-link" onClick={putBack} disabled={busy !== null}>
+                    Put your message back
+                  </button>
+                </p>
+              )}
+
+              <button type="submit" className="transmission-send" disabled={busy !== null}>
                 {isSending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
                 {isSending ? 'Transmitting' : 'Send transmission'}
               </button>

@@ -356,6 +356,22 @@ Pure black and white aesthetic with sophisticated typography and spacing.
     display: none;
   }
 
+  /* Zoomed in, a finger moves the view over the page every way: no swipe turns it then. */
+  [data-zoomed] :is(.page-sheet, .page-sheet-scroll, .transcript) {
+    touch-action: manipulation;
+    /* With `none` here Chrome takes a finger that reaches the edge for one that began there. */
+    overscroll-behavior-x: auto;
+  }
+
+  /* From the edge itself a finger only goes inwards: outwards, Chrome would go through the history. */
+  [data-zoomed='left'] :is(.page-sheet, .page-sheet-scroll, .transcript) {
+    touch-action: pan-right pan-y pinch-zoom;
+  }
+
+  [data-zoomed='right'] :is(.page-sheet, .page-sheet-scroll, .transcript) {
+    touch-action: pan-left pan-y pinch-zoom;
+  }
+
   /* A page's title takes the focus when the page is arrived at, for the keyboard and screen
      readers to go on from. It is not a control: no ring around it. */
   [data-arrival-focus]:focus {
@@ -898,6 +914,9 @@ Pure black and white aesthetic with sophisticated typography and spacing.
     padding: 1.4rem 1.1rem;
     scrollbar-width: thin;
     scrollbar-color: hsl(0 0% 100% / 0.25) transparent;
+    /* As on the page around it: a finger drawn sideways over the conversation turns the page. */
+    touch-action: pan-y pinch-zoom;
+    overscroll-behavior-x: none;
   }
 
   @media (width >= 40rem) {
@@ -1157,7 +1176,15 @@ Pure black and white aesthetic with sophisticated typography and spacing.
     line-height: 1.6;
     color: hsl(var(--foreground));
     outline: none;
-    transition: border-color 200ms ease;
+    transition:
+      border-color 200ms ease,
+      opacity 200ms ease;
+  }
+
+  /* On its way: nothing in it can be changed. */
+  .transmission[data-sending='true'] :is(input, textarea) {
+    opacity: 0.5;
+    cursor: default;
   }
 
   .log-field textarea {
@@ -1326,14 +1353,30 @@ Pure black and white aesthetic with sophisticated typography and spacing.
     background: hsl(0 0% 100% / 0.16);
   }
 
+  /* From where the year begins to a little past the end of the line. */
   .trajectory-year {
     position: absolute;
+    right: -0.75rem;
     bottom: 0;
     padding-left: 0.3rem;
     font-family: var(--font-mono);
     font-size: 0.625rem;
     line-height: 1;
     color: hsl(var(--muted-foreground));
+  }
+
+  /* A year that has only just begun has no room for its name, which would reach out of a phone's
+     screen: it wraps to a second line, out of sight, and the year has only its tick for a while. */
+  .trajectory-year-name {
+    display: flex;
+    flex-wrap: wrap;
+    height: 1em;
+    overflow: hidden;
+  }
+
+  .trajectory-year-name::before {
+    content: '';
+    height: 100%;
   }
 
   /* A tick on the track where the year begins. */
@@ -1390,6 +1433,28 @@ Pure black and white aesthetic with sophisticated typography and spacing.
     box-shadow:
       0 0 0 2px hsl(var(--background)),
       0 0 10px hsl(var(--turn-accent) / 0.7);
+  }
+
+  /* A contrast theme of the system paints every background in one colour, and takes the shadows
+     away: the line and its bars take colours of the theme's own, and the gap is an outline. */
+  @media (forced-colors: active) {
+    .trajectory-track,
+    .trajectory-year::before {
+      background: GrayText;
+    }
+
+    .trajectory-leg::after {
+      background: ButtonText;
+    }
+
+    .trajectory-leg[data-inside='true']::after {
+      outline: 2px solid Canvas;
+    }
+
+    .trajectory-leg:hover::after,
+    .trajectory-leg[data-current='true']::after {
+      background: Highlight;
+    }
   }
 
   .trajectory-number {

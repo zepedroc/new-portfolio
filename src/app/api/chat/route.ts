@@ -20,6 +20,7 @@ import {
   type DraftMessageInput,
   LINK_TO_PAGE,
   type PageLinkInput,
+  offeredLink,
 } from '@/lib/mission-control';
 import { tooManyRequests } from '@/lib/rate-limit';
 import { sideMissions } from '@/lib/side-missions';
@@ -30,6 +31,17 @@ const say = (what: string) =>
   ({ type: 'string', description: `What the visitor reads above the link, in the language they wrote in: ${what}` }) as const;
 
 /**
+ * The models do not always keep to what a tool asks for. A call that makes no link is refused, and
+ * is then no answer: see `emptyIsAnError`.
+ */
+const mustMakeALink = <Input>(toolName: string) => ({
+  validate: (value: unknown) =>
+    offeredLink(toolName, value)
+      ? { success: true as const, value: value as Input }
+      : { success: false as const, error: new Error(`This call of ${toolName} makes no link.`) },
+});
+
+/**
  * What the assistant can do to the site. Neither tool runs here: the call goes to the visitor's
  * browser, which shows a link under the reply. No page opens until the visitor follows it.
  */
@@ -37,41 +49,47 @@ const tools = {
   [LINK_TO_PAGE]: tool({
     description:
       'Put a link to a page of this portfolio under your reply, for the visitor to follow when they want. Use it when they ask to see, show, open or go to something that is on a page. It does not open the page.',
-    inputSchema: jsonSchema<PageLinkInput>({
-      type: 'object',
-      properties: {
-        say: say(
-          'a short answer to what they asked, in one sentence, and then a second sentence telling them that the link below shows it in full. Both sentences in their language. Never say that the page is open or that you are opening it.',
-        ),
-        page: { type: 'string', enum: Object.keys(CONTROL_PAGES) },
-        mission: {
-          type: 'integer',
-          minimum: 0,
-          maximum: MISSIONS.length,
-          description:
-            'The number of the job to bring into view on the experience page, whenever the visitor names a company or one of its projects. 0 for any other page, or when they name neither.',
+    inputSchema: jsonSchema<PageLinkInput>(
+      {
+        type: 'object',
+        properties: {
+          say: say(
+            'a short answer to what they asked, in one sentence, and then a second sentence telling them that the link below shows it in full. Both sentences in their language. Never say that the page is open or that you are opening it.',
+          ),
+          page: { type: 'string', enum: Object.keys(CONTROL_PAGES) },
+          mission: {
+            type: 'integer',
+            minimum: 0,
+            maximum: MISSIONS.length,
+            description:
+              'The number of the job to bring into view on the experience page, whenever the visitor names a company or one of its projects. 0 for any other page, or when they name neither.',
+          },
         },
+        // The mission is asked for every time, with 0 for none: left optional, it is often left out.
+        required: ['say', 'page', 'mission'],
+        additionalProperties: false,
       },
-      // The mission is asked for every time, with 0 for none: left optional, it is often left out.
-      required: ['say', 'page', 'mission'],
-      additionalProperties: false,
-    }),
+      mustMakeALink<PageLinkInput>(LINK_TO_PAGE),
+    ),
   }),
   [DRAFT_MESSAGE]: tool({
     description:
       'Write a message to José and put a link under your reply that opens the contact page with it already in the form, for the visitor to review, complete and send. Use it when they ask you to contact José, or to write or send him a message.',
-    inputSchema: jsonSchema<DraftMessageInput>({
-      type: 'object',
-      properties: {
-        say: say(
-          'one or two short sentences saying that the message is written and that the link below opens the contact form with it, where they add their name and email and press send. Never say that it was sent.',
-        ),
-        subject: { type: 'string', description: 'A short subject line.' },
-        message: { type: 'string', description: 'The message, written in the first person as the visitor.' },
+    inputSchema: jsonSchema<DraftMessageInput>(
+      {
+        type: 'object',
+        properties: {
+          say: say(
+            'one or two short sentences saying that the message is written and that the link below opens the contact form with it, where they add their name and email and press send. Never say that it was sent.',
+          ),
+          subject: { type: 'string', description: 'A short subject line.' },
+          message: { type: 'string', description: 'The message, written in the first person as the visitor.' },
+        },
+        required: ['say', 'subject', 'message'],
+        additionalProperties: false,
       },
-      required: ['say', 'subject', 'message'],
-      additionalProperties: false,
-    }),
+      mustMakeALink<DraftMessageInput>(DRAFT_MESSAGE),
+    ),
   }),
 };
 
@@ -104,7 +122,8 @@ const HISTORY_LIMIT = 30;
 
 /**
  * An answer that ends with nothing in it, neither words nor a link, ends as an error instead. The
- * chat then says that the signal was lost, and the visitor can ask again.
+ * chat then says that the signal was lost, and the visitor can ask again. A tool call that was
+ * refused never becomes available, and counts as nothing.
  */
 function emptyIsAnError(): TransformStream<UIMessageChunk, UIMessageChunk> {
   let answered = false;

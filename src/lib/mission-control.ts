@@ -79,7 +79,7 @@ export function offeredLink(toolName: string, input: unknown): OfferedLink | nul
 
   if (toolName === DRAFT_MESSAGE) {
     const { subject, message } = input as Partial<DraftMessageInput>;
-    if (typeof subject !== 'string' || typeof message !== 'string') return null;
+    if (typeof subject !== 'string' || typeof message !== 'string' || !message.trim()) return null;
     return { href: CONTROL_PAGES.contact, label: 'Open Contact with the draft', arrival: { subject, message } };
   }
 
@@ -100,9 +100,6 @@ let waiting: Arrival | null = null;
 export const leaveForArrival = (arrival: Arrival): void => {
   waiting = arrival;
 };
-
-/** What is waiting, left where it is. Reading it changes nothing, so a page may do so as it is drawn. */
-export const waitingArrival = (): Arrival | null => waiting;
 
 export const takeArrival = (): Arrival | null => {
   const arrival = waiting;

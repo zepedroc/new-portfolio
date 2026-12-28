@@ -189,6 +189,38 @@ function noteClipFrames(element: HTMLElement): { frames: ClipFrame[]; forget: ()
 }
 
 /**
+ * What stands in the copy for a text area that is scrolled down. A picture cannot scroll one, and
+ * the snapshot library shifts what is inside an element, which a text area's text is not: the
+ * stand-in is a plain box that looks the same, with the text shifted in it.
+ */
+function scrolledCopy(original: HTMLTextAreaElement): HTMLElement {
+  const box = document.createElement('div');
+  const styles = getComputedStyle(original);
+  for (const property of Array.from(styles)) box.style.setProperty(property, styles.getPropertyValue(property));
+  box.style.animation = 'none';
+  box.style.transition = 'none';
+  box.style.overflow = 'hidden';
+  // The text goes on into the padding of a text area as it is scrolled, so the padding is the text's.
+  box.style.padding = '0';
+
+  const text = document.createElement('div');
+  text.style.boxSizing = 'border-box';
+  // The width inside the borders and beside the scrollbar: the lines break where the page's do.
+  text.style.width = `${original.clientWidth}px`;
+  text.style.padding = styles.padding;
+  text.style.marginTop = `${-original.scrollTop}px`;
+  // As a share of the letters' size, as the page has it. The pixels the browser says it came to are
+  // rounded, and on a screen scaled to 150% the lines further down would fall a pixel off.
+  const share = parseFloat(styles.lineHeight) / parseFloat(styles.fontSize);
+  if (Number.isFinite(share)) text.style.lineHeight = share.toFixed(4);
+  text.style.whiteSpace = 'pre-wrap';
+  text.style.overflowWrap = 'break-word';
+  text.textContent = original.value;
+  box.appendChild(text);
+  return box;
+}
+
+/**
  * Paint an element, as it looks right now, into a canvas of `pixelWidth` by `pixelHeight`: the
  * element's size in the pixels of the screen. This is what becomes the texture of the sheet
  * that turns.
@@ -208,6 +240,7 @@ export async function snapshotElement(
   let fieldIndex = 0;
   // Styles of pseudo-elements cannot be set inline: they go in a style sheet inside the copy.
   const placeholderRules: string[] = [];
+  const scrolledTexts: Array<{ original: HTMLTextAreaElement; cloned: HTMLElement | SVGElement }> = [];
 
   // The copy must be set in the page's own fonts, or its lines fall elsewhere than the page's.
   const fonts = await embeddedFonts();
@@ -279,10 +312,12 @@ export async function snapshotElement(
             `[${PLACEHOLDER_ATTRIBUTE}="${index}"]::placeholder { color: ${color}; -webkit-text-fill-color: ${webkitTextFillColor}; opacity: ${opacity}; }`,
           );
         }
+        if (original instanceof HTMLTextAreaElement && original.scrollTop > 0) scrolledTexts.push({ original, cloned });
       }
     },
     onCloneNode: (cloned) => {
       forgetNotes();
+      for (const text of scrolledTexts) text.cloned.replaceWith(scrolledCopy(text.original));
       if (placeholderRules.length === 0) return;
       const style = document.createElement('style');
       style.textContent = placeholderRules.join('\n');
