@@ -1,5 +1,8 @@
 import { type Page, expect, test } from '@playwright/test';
 
+import { contactSent, contactSession, openContact, updateContact } from '../src/components/contact/session';
+import { leaveForArrival } from '../src/lib/mission-control';
+
 /** A turn takes about a second, but many times that on a machine that draws with no graphics card. */
 const TURN_TIMEOUT_MS = 30_000;
 
@@ -49,44 +52,26 @@ test('the form is as it was left when the visitor comes back to it', async ({ pa
   await expect(messageOf(page)).toHaveValue('Half a message');
 });
 
-test('a message that goes does not hide the next one, written by the chat meanwhile', async ({ page }) => {
-  let answer = () => {};
-  const answered = new Promise<void>((resolve) => (answer = resolve));
-  await page.route('https://formspree.io/**', async (route) => {
-    await answered;
-    await route.fulfill({ json: { ok: true } });
-  });
-  const input = { say: 'It is written.', subject: 'The next one', message: 'The next message' };
-  const chunks = [
-    { type: 'start' },
-    { type: 'tool-input-available', toolCallId: '1', toolName: 'draft_message', input },
-    { type: 'finish' },
-  ];
-  await page.route('**/api/chat', (route) =>
-    route.fulfill({
-      headers: { 'content-type': 'text/event-stream', 'x-vercel-ai-ui-message-stream': 'v1' },
-      body: `${chunks.map((chunk) => `data: ${JSON.stringify(chunk)}\n\n`).join('')}data: [DONE]\n\n`,
-    }),
-  );
-  await page.goto('/contact');
-  await fillIn(page, 'The first message');
-  await page.getByRole('button', { name: 'Send transmission' }).click();
-  await expect(page.getByRole('button', { name: 'Transmitting' })).toBeVisible();
+// Not on the page: a site built without a form code, as for these tests, sends nothing.
+test('a message that goes does not hide the next one, written by the chat meanwhile', () => {
+  const first = { name: 'Example Visitor', email: 'visitor@example.com', subject: 'Project enquiry', message: 'The first' };
+  updateContact({ form: first, busy: 'sending' });
+  leaveForArrival({ subject: 'The next one', message: 'The next message' });
+  openContact();
+  contactSent(first);
 
-  await page.locator('.site-nav-pages a[href="/chat"]').click();
-  await page.getByLabel('Your message').fill('Write to him', { timeout: TURN_TIMEOUT_MS });
-  await page.getByRole('button', { name: 'Send', exact: true }).click();
-  await expect(page.locator('html[data-turning="true"]')).toHaveCount(0, { timeout: TURN_TIMEOUT_MS });
-  await page.getByRole('link', { name: 'Open Contact with the draft' }).click();
-  await expect(messageOf(page)).toHaveValue('The next message', { timeout: TURN_TIMEOUT_MS });
-  await expect(page.getByRole('button', { name: 'Transmitting' })).toBeVisible();
+  const { form, sent, busy, replaced, notice } = contactSession();
+  expect(form).toEqual({ ...first, subject: 'The next one', message: 'The next message' });
+  // The page shows its thanks in the place of the form whenever there is someone to thank.
+  expect(sent).toBeNull();
+  expect(busy).toBeNull();
+  expect(replaced).toEqual([]);
+  expect(notice?.text).toContain('Your earlier message was sent.');
 
-  answer();
-  await expect(page.getByRole('status').filter({ hasText: 'Your earlier message was sent.' })).toBeVisible();
-  await expect(messageOf(page)).toHaveValue('The next message');
-  await expect(messageOf(page)).toBeEditable();
-  await expect(page.getByText('Thank you')).toHaveCount(0);
-  await expect(putBackOf(page)).toHaveCount(0);
+  // With no next one, the thanks come and the form is empty again.
+  contactSent(form);
+  expect(contactSession().sent).toEqual({ name: first.name, email: first.email });
+  expect(contactSession().form.message).toBe('');
 });
 
 test('a message of nothing but spaces is not sent', async ({ page }) => {
