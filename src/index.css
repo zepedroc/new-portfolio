@@ -1409,6 +1409,13 @@ Pure black and white aesthetic with sophisticated typography and spacing.
     bottom: -0.2rem;
   }
 
+  /* On a phone that would be on the bar before it: the number stands with the others, above. */
+  @media (width < 40rem) {
+    .trajectory-leg[data-narrow='true'] .trajectory-number {
+      bottom: 0.5rem;
+    }
+  }
+
   /* The flight path: a rail down the margin, and what has been flown of it. */
   .flight {
     position: relative;
