@@ -51,9 +51,18 @@ function AnswerLink({ href = '', children }: ComponentProps<'a'>) {
   );
 }
 
-function Entry({ message }: { message: UIMessage }) {
+/** The link of a tool call, once the whole call has arrived. One the server refused has none. */
+const linkOf = (part: UIMessage['parts'][number]) =>
+  isToolUIPart(part) && part.state !== 'input-streaming' && part.state !== 'output-error'
+    ? offeredLink(getToolName(part), part.input)
+    : null;
+
+/** One entry of the transcript. `live` while its words are still arriving. */
+function Entry({ message, live }: { message: UIMessage; live: boolean }) {
   const fromVisitor = message.role === 'user';
   const spoke = message.parts.some((part) => part.type === 'text' && part.text.trim());
+  // An answer that came to nothing leaves no entry: the chat says below that the signal was lost.
+  if (!live && !spoke && !message.parts.some(linkOf)) return null;
   return (
     <div className="transcript-entry" data-from={fromVisitor ? 'visitor' : 'control'}>
       <p className="transcript-speaker">{fromVisitor ? 'You' : 'Mission control'}</p>
@@ -61,18 +70,23 @@ function Entry({ message }: { message: UIMessage }) {
         if (part.type === 'text') {
           return (
             <div key={index} className="transcript-text">
-              <Markdown remarkPlugins={[remarkGfm]} components={{ a: AnswerLink }}>
-                {part.text}
-              </Markdown>
+              {/* The assistant writes Markdown. The visitor's words are shown as they were typed. */}
+              {fromVisitor ? (
+                <p className="whitespace-pre-wrap">{part.text}</p>
+              ) : (
+                <Markdown remarkPlugins={[remarkGfm]} components={{ a: AnswerLink }}>
+                  {part.text}
+                </Markdown>
+              )}
             </div>
           );
         }
         if (isToolUIPart(part)) {
-          // The link only appears once the whole call has arrived, after the line it carries.
-          const arrived = part.state !== 'input-streaming';
-          const link = arrived ? offeredLink(getToolName(part), part.input) : null;
-          // That line is the reply, unless the assistant wrote one itself.
-          const line = spoke ? null : spokenLine(part.input);
+          const link = linkOf(part);
+          // The line the call carries is the reply, unless the assistant wrote one itself. It is
+          // shown as it arrives, but it speaks of a link, and does not stay without one.
+          const coming = live && part.state === 'input-streaming';
+          const line = !spoke && (link || coming) ? spokenLine(part.input) : null;
           return (
             <Fragment key={index}>
               {line && (
@@ -184,8 +198,12 @@ export default function ChatPage() {
               </div>
             </div>
 
-            {conversation.map((message) => (
-              <Entry key={message.id} message={message} />
+            {conversation.map((message, index) => (
+              <Entry
+                key={message.id}
+                message={message}
+                live={status === 'streaming' && index === conversation.length - 1}
+              />
             ))}
 
             {waiting && (

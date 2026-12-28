@@ -48,6 +48,8 @@ export function Footage({ src, poster, of }: FootageProps) {
         loop
         playsInline
         preload="none"
+        // A clip that failed to load forgets its address, so that the next press asks for it again.
+        onError={(event) => event.currentTarget.removeAttribute('src')}
         onPlay={() => setPlaying(true)}
         onPause={() => setPlaying(false)}
       />

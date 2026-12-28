@@ -19,6 +19,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { PageLayer } from './PageLayer';
 import { PAGES, PageTurnContext } from './context';
 import type { TurnSide } from './curl';
+import { scrollByKey } from './keyboard-scroll';
 import { noteTraversal } from './scroll-memory';
 import { TurnController } from './turn-controller';
 
@@ -41,6 +42,9 @@ const SWIPE_SLOP = 14;
 const SWIPE_EDGE = 24;
 /** How much further than the finger the sheet's corner travels. */
 const SWIPE_REACH = 1.9;
+
+/** Has the reader pinched the page larger than the screen? A finger then moves the view over it. */
+const isZoomedIn = () => (window.visualViewport?.scale ?? 1) > 1.01;
 
 /** Does a touch here already mean something sideways: typing, or content that scrolls that way? */
 const hasItsOwnSideways = (target: EventTarget | null, within: Element) => {
@@ -341,6 +345,47 @@ export function PageTurnProvider({ header, children }: PageTurnProviderProps) {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [nextHref, previousHref, turnTo]);
 
+  // The keys that scroll do so from the start: with the focus on the menu, or nowhere yet, the
+  // browser would look for something to scroll outside the page. On the page it finds it itself.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || controllerRef.current?.busy) return;
+      const sheet = sheetRef.current;
+      const scroller = sheet?.querySelector<HTMLElement>('.page-sheet-scroll:not([data-hidden])');
+      const active = document.activeElement;
+      if (!sheet || !scroller || scroller.contains(active)) return;
+      if (active && active !== document.body && !sheet.contains(active)) return;
+      scrollByKey(event, scroller);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  // The style sheet keeps sideways fingers from the browser, for the swipe. Zoomed in there is no
+  // swipe, and the browser is to have them back: without them the view would only go up and down.
+  // It is told which edge of the page the view is at, too, if any.
+  useEffect(() => {
+    const view = window.visualViewport;
+    if (!view) return;
+    const root = document.documentElement;
+    const noteZoom = () => {
+      if (!isZoomedIn()) {
+        root.removeAttribute('data-zoomed');
+        return;
+      }
+      const atRight = view.offsetLeft + view.width >= root.clientWidth - 1;
+      root.setAttribute('data-zoomed', view.offsetLeft <= 1 ? 'left' : atRight ? 'right' : 'inside');
+    };
+    noteZoom();
+    view.addEventListener('resize', noteZoom);
+    view.addEventListener('scroll', noteZoom);
+    return () => {
+      view.removeEventListener('resize', noteZoom);
+      view.removeEventListener('scroll', noteZoom);
+      root.removeAttribute('data-zoomed');
+    };
+  }, []);
+
   const endSwipe = (event: ReactPointerEvent<HTMLDivElement>) => {
     const swipe = swipeRef.current;
     if (!swipe || swipe.pointerId !== event.pointerId) return;
@@ -353,12 +398,16 @@ export function PageTurnProvider({ header, children }: PageTurnProviderProps) {
   // pulled it, only further, so a short swipe is enough.
   const sheetProps = {
     onPointerDown: (event: ReactPointerEvent<HTMLDivElement>) => {
-      // A second finger, or a mouse, while a swipe is under way is not a new swipe: the first
-      // one goes on, and is let go of as usual.
-      if (event.pointerType !== 'touch' || !event.isPrimary) return;
+      if (event.pointerType !== 'touch') return;
+      // A second finger is not a new swipe. When the first has not moved a sheet yet the two are a
+      // pinch, whose fingers also go sideways; otherwise the first goes on, and is let go of as usual.
+      if (!event.isPrimary) {
+        if (!swipeRef.current?.side) swipeRef.current = null;
+        return;
+      }
       swipeRef.current = null;
       const controller = controllerRef.current;
-      if (!controller || controller.busy || prefersReducedMotion()) return;
+      if (!controller || controller.busy || prefersReducedMotion() || isZoomedIn()) return;
       // The edges of the screen belong to the system's own back and forward gestures.
       if (event.clientX < SWIPE_EDGE || event.clientX > window.innerWidth - SWIPE_EDGE) return;
       if (hasItsOwnSideways(event.target, event.currentTarget)) return;
